@@ -227,6 +227,10 @@ export interface SyncOperation {
 
 ### Setup, Seed & Run
 
+**One-click Windows launcher (any machine):** double-click `run-statesync.bat` in the project root (automatically installs dependencies, builds `@statesync/shared`, seeds SQLite on first run, and launches both servers + browser).
+
+Or run manually from a terminal:
+
 ```bash
 # 1. Install dependencies, build @statesync/shared, and seed demo users & dashboards
 npm run setup
@@ -302,6 +306,7 @@ statesync-web/
 ├── eslint.config.mjs
 ├── package.json
 ├── playwright.config.ts
+├── run-statesync.bat
 ├── tsconfig.base.json
 ├── vitest.config.ts
 ├── README.md
