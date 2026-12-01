@@ -4,12 +4,19 @@ import {
   type CalculatorTempState,
   type DashboardDraft,
   type DashboardRecord,
+  type PendingAction,
+  type SessionState,
   type UserProfile,
+  type VersionStamp,
   type WidgetConfig,
   type WidgetType,
   type WizardStep,
 } from '@statesync/shared';
 import { apiClient } from '../api/client';
+import {
+  deleteLocalSnapshot,
+  loadLatestLocalSnapshot,
+} from '../storage/localStore';
 
 const TOKEN_KEY = 'statesync_auth_token';
 const DEVICE_ID_KEY = 'statesync_device_id';
@@ -62,6 +69,16 @@ export interface AppState {
   draft: DashboardDraft | null;
   calculatorTemp: Record<string, CalculatorTempState>;
   scratchNotes: string;
+  pendingActions: PendingAction[];
+  revision: number;
+  unsavedChangeCount: number;
+  lamportClock: number;
+  fieldVersions: Record<string, VersionStamp>;
+  lastCaptureTimestamp: number;
+  lastSnapshot: SessionState | null;
+  resumeCandidate: SessionState | null;
+  resumeWarning: string | undefined;
+  staleThresholdHours: number;
   loading: boolean;
   error: string | null;
 
@@ -82,6 +99,11 @@ export interface AppState {
   togglePanel: (panel: string) => void;
   updateCalculatorTemp: (widgetId: string, patch: Partial<CalculatorTempState>) => void;
   setScratchNotes: (notes: string) => void;
+  setLastSnapshot: (snapshot: SessionState) => void;
+  checkResumeCandidate: (userId: string) => Promise<void>;
+  applySessionSnapshot: (snapshot: SessionState) => void;
+  discardResumeCandidate: (snapshot: SessionState) => Promise<void>;
+  setStaleThresholdHours: (hours: number) => void;
   saveDraftToServer: () => Promise<void>;
   publishDraftToServer: () => Promise<void>;
   clearError: () => void;
@@ -103,6 +125,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   draft: null,
   calculatorTemp: {},
   scratchNotes: '',
+  pendingActions: [],
+  revision: 1,
+  unsavedChangeCount: 0,
+  lamportClock: 1,
+  fieldVersions: {},
+  lastCaptureTimestamp: 0,
+  lastSnapshot: null,
+  resumeCandidate: null,
+  resumeWarning: undefined,
+  staleThresholdHours: 24,
   loading: false,
   error: null,
 
@@ -114,6 +146,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { user } = await apiClient.me(token);
       const { dashboards } = await apiClient.listDashboards(token);
       set({ user, dashboards, loading: false });
+      await get().checkResumeCandidate(user.id);
     } catch {
       localStorage.removeItem(TOKEN_KEY);
       set({ token: null, user: null, dashboards: [], loading: false });
@@ -127,6 +160,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       localStorage.setItem(TOKEN_KEY, token);
       const { dashboards } = await apiClient.listDashboards(token);
       set({ token, user, dashboards, loading: false });
+      await get().checkResumeCandidate(user.id);
     } catch (err) {
       set({
         loading: false,
@@ -152,6 +186,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       dashboards: [],
       draft: null,
       activeRoute: 'list',
+      resumeCandidate: null,
+      resumeWarning: undefined,
     });
   },
 
@@ -166,10 +202,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     const found = get().dashboards.find((d) => d.id === dashboardId);
     if (!found) return;
     const draft = recordToDraft(found);
-    set({
+    set((state) => ({
       draft,
       activeRoute: 'builder',
-      historyStack: [...get().historyStack, `/builder/${dashboardId}`].slice(-10),
+      historyStack: [...state.historyStack, `/builder/${dashboardId}`].slice(-10),
       currentStep: draft.dataSourceId ? (draft.widgets.length > 0 ? 3 : 2) : 1,
       stepCompletion: {
         1: Boolean(draft.dataSourceId),
@@ -179,7 +215,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         5: draft.status === 'published',
       },
       selectedWidgetIds: draft.widgets[0] ? [draft.widgets[0].id] : [],
-    });
+      unsavedChangeCount: 0,
+      revision: state.revision + 1,
+    }));
   },
 
   createNewDashboard: async () => {
@@ -201,6 +239,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         currentStep: 1,
         stepCompletion: { 1: false, 2: false, 3: false, 4: false, 5: false },
         selectedWidgetIds: [],
+        unsavedChangeCount: 0,
+        revision: state.revision + 1,
         loading: false,
       }));
     } catch (err) {
@@ -212,6 +252,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       activeRoute: route,
       historyStack: [...state.historyStack, `/${route}`].slice(-10),
+      revision: state.revision + 1,
     }));
   },
 
@@ -222,7 +263,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       if ((state.draft?.widgets.length ?? 0) > 0) nextCompletion[2] = true;
       if (step >= 4 && (state.draft?.widgets.length ?? 0) > 0) nextCompletion[3] = true;
       if (step === 5) nextCompletion[4] = true;
-      return { currentStep: step, stepCompletion: nextCompletion };
+      return {
+        currentStep: step,
+        stepCompletion: nextCompletion,
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
+      };
     });
   },
 
@@ -237,6 +283,8 @@ export const useAppStore = create<AppState>((set, get) => ({
           1: Boolean(nextDraft.dataSourceId),
           2: nextDraft.widgets.length > 0,
         },
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
   },
@@ -263,6 +311,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         selectedWidgetIds: [widget.id],
         calculatorTemp: nextTemp,
         stepCompletion: { ...state.stepCompletion, 2: true },
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
   },
@@ -273,7 +323,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       const nextWidgets = state.draft.widgets.map((w) =>
         w.id === widgetId ? { ...w, ...patch } : w,
       );
-      return { draft: { ...state.draft, widgets: nextWidgets } };
+      return {
+        draft: { ...state.draft, widgets: nextWidgets },
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
+      };
     });
   },
 
@@ -284,21 +338,28 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         draft: { ...state.draft, widgets: nextWidgets },
         selectedWidgetIds: state.selectedWidgetIds.filter((id) => id !== widgetId),
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
   },
 
   selectWidget: (widgetId) => {
-    set({ selectedWidgetIds: widgetId ? [widgetId] : [] });
+    set((state) => ({
+      selectedWidgetIds: widgetId ? [widgetId] : [],
+      revision: state.revision + 1,
+    }));
   },
 
-  setActiveInspectorTab: (tab) => set({ activeInspectorTab: tab }),
+  setActiveInspectorTab: (tab) =>
+    set((state) => ({ activeInspectorTab: tab, revision: state.revision + 1 })),
 
   togglePanel: (panel) => {
     set((state) => ({
       openPanels: state.openPanels.includes(panel)
         ? state.openPanels.filter((p) => p !== panel)
         : [...state.openPanels, panel],
+      revision: state.revision + 1,
     }));
   },
 
@@ -318,11 +379,80 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...state.calculatorTemp,
           [widgetId]: { ...existing, ...patch, updatedAt: Date.now() },
         },
+        revision: state.revision + 1,
+        unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
   },
 
-  setScratchNotes: (notes) => set({ scratchNotes: notes }),
+  setScratchNotes: (notes) =>
+    set((state) => ({
+      scratchNotes: notes,
+      revision: state.revision + 1,
+      unsavedChangeCount: state.unsavedChangeCount + 1,
+    })),
+
+  setLastSnapshot: (snapshot) => set({ lastSnapshot: snapshot }),
+
+  checkResumeCandidate: async (userId) => {
+    const res = await loadLatestLocalSnapshot(userId);
+    if (!res) return;
+    if (res.corrupted) {
+      set({ error: res.warning ?? 'Recovered safely from corrupted local snapshot.' });
+      return;
+    }
+    if (!res.state) return;
+    const snap = res.state;
+    const hasMeaningfulWork =
+      snap.meta.unsavedChangeCount > 0 ||
+      snap.workflow.currentStep > 1 ||
+      Object.keys(snap.temp.calculatorInputs).length > 0 ||
+      snap.navigation.route === 'builder';
+
+    if (hasMeaningfulWork) {
+      set({
+        resumeCandidate: snap,
+        resumeWarning: res.warning,
+      });
+    }
+  },
+
+  applySessionSnapshot: (snapshot) => {
+    set({
+      activeRoute: snapshot.navigation.route === 'list' ? 'builder' : snapshot.navigation.route,
+      historyStack: snapshot.navigation.historyStack,
+      currentStep: snapshot.workflow.currentStep,
+      stepCompletion: snapshot.workflow.stepCompletion,
+      selectedWidgetIds: snapshot.selection.selectedWidgetIds,
+      openPanels: snapshot.ui.openPanels,
+      activeInspectorTab: snapshot.ui.activeTab,
+      draft: snapshot.draft,
+      calculatorTemp: snapshot.temp.calculatorInputs,
+      scratchNotes: snapshot.temp.scratchNotes,
+      pendingActions: snapshot.pendingActions,
+      revision: snapshot.meta.revision + 1,
+      unsavedChangeCount: snapshot.meta.unsavedChangeCount,
+      lamportClock: snapshot.meta.lamportClock,
+      fieldVersions: snapshot.meta.fieldVersions,
+      lastSnapshot: snapshot,
+      resumeCandidate: null,
+      resumeWarning: undefined,
+    });
+    requestAnimationFrame(() => {
+      window.scrollTo({
+        left: snapshot.ui.scrollX,
+        top: snapshot.ui.scrollY,
+        behavior: 'instant' as ScrollBehavior,
+      });
+    });
+  },
+
+  discardResumeCandidate: async (snapshot) => {
+    await deleteLocalSnapshot(snapshot.userId, snapshot.docId);
+    set({ resumeCandidate: null, resumeWarning: undefined });
+  },
+
+  setStaleThresholdHours: (hours) => set({ staleThresholdHours: hours }),
 
   saveDraftToServer: async () => {
     const { token, draft } = get();
@@ -337,6 +467,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
       set((state) => ({
         loading: false,
+        unsavedChangeCount: 0,
         dashboards: state.dashboards.map((d) => (d.id === dashboard.id ? dashboard : d)),
       }));
     } catch (err) {
@@ -358,6 +489,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { dashboard } = await apiClient.publishDashboard(token, draft.dashboardId);
       set((state) => ({
         loading: false,
+        unsavedChangeCount: 0,
         draft: recordToDraft(dashboard),
         stepCompletion: { ...state.stepCompletion, 5: true },
         dashboards: state.dashboards.map((d) => (d.id === dashboard.id ? dashboard : d)),

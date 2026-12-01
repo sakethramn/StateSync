@@ -2,14 +2,20 @@ import { useEffect } from 'react';
 import { hasCapability } from '@statesync/shared';
 import { FolderKanban, Layers, LogOut, Plus } from 'lucide-react';
 import { LoginView } from './components/LoginView';
+import { ResumeModal } from './components/ResumeModal';
 import { WizardBuilder } from './components/WizardBuilder';
+import { useSessionCapture } from './hooks/useSessionCapture';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
   const user = useAppStore((s) => s.user);
   const dashboards = useAppStore((s) => s.dashboards);
   const activeRoute = useAppStore((s) => s.activeRoute);
+  const deviceId = useAppStore((s) => s.deviceId);
   const deviceLabel = useAppStore((s) => s.deviceLabel);
+  const resumeCandidate = useAppStore((s) => s.resumeCandidate);
+  const resumeWarning = useAppStore((s) => s.resumeWarning);
+  const staleThresholdHours = useAppStore((s) => s.staleThresholdHours);
   const error = useAppStore((s) => s.error);
 
   const initializeAuth = useAppStore((s) => s.initializeAuth);
@@ -17,7 +23,11 @@ export function App() {
   const openDashboard = useAppStore((s) => s.openDashboard);
   const createNewDashboard = useAppStore((s) => s.createNewDashboard);
   const setActiveRoute = useAppStore((s) => s.setActiveRoute);
+  const applySessionSnapshot = useAppStore((s) => s.applySessionSnapshot);
+  const discardResumeCandidate = useAppStore((s) => s.discardResumeCandidate);
   const clearError = useAppStore((s) => s.clearError);
+
+  useSessionCapture();
 
   useEffect(() => {
     void initializeAuth();
@@ -65,6 +75,17 @@ export function App() {
           </div>
         )}
 
+        {resumeCandidate && (
+          <ResumeModal
+            snapshot={resumeCandidate}
+            warning={resumeWarning}
+            staleThresholdHours={staleThresholdHours}
+            currentDeviceId={deviceId}
+            onResume={(snap) => applySessionSnapshot(snap)}
+            onDiscard={(snap) => void discardResumeCandidate(snap)}
+          />
+        )}
+
         {activeRoute === 'list' && (
           <section>
             <div
@@ -93,7 +114,13 @@ export function App() {
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                gap: 14,
+              }}
+            >
               {dashboards.map((dash) => (
                 <article key={dash.id} className="card" style={{ padding: 18 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
