@@ -1,8 +1,10 @@
 import Dexie, { type Table } from 'dexie';
 import {
   migrateSessionState,
+  type ConflictItem,
   type SessionState,
   type SnapshotMigrationResult,
+  type SyncOperation,
 } from '@statesync/shared';
 
 export interface StoredSnapshotRow {
@@ -13,13 +15,25 @@ export interface StoredSnapshotRow {
   updatedAt: number;
 }
 
+export interface QueuedOperationRow extends SyncOperation {
+  status: 'pending' | 'acked' | 'failed';
+  error?: string;
+}
+
 class StateSyncLocalDB extends Dexie {
   snapshots!: Table<StoredSnapshotRow, string>;
+  opQueue!: Table<QueuedOperationRow, string>;
+  conflicts!: Table<ConflictItem, string>;
 
   constructor() {
     super('statesync_web_db');
     this.version(1).stores({
       snapshots: 'id, userId, docId, updatedAt',
+    });
+    this.version(2).stores({
+      snapshots: 'id, userId, docId, updatedAt',
+      opQueue: 'opId, userId, docId, status, lamport',
+      conflicts: 'conflictId, docId, resolved, detectedAt',
     });
   }
 }
@@ -105,7 +119,6 @@ export async function loadLatestLocalSnapshot(
     }
   }
 
-  // Pick whichever valid snapshot is newer (crash mirror vs IndexedDB)
   if (mirror?.state && idbResult?.state) {
     return mirror.state.meta.lastActiveAt > idbResult.state.meta.lastActiveAt
       ? mirror
@@ -119,6 +132,34 @@ export async function loadLatestLocalSnapshot(
 export async function deleteLocalSnapshot(userId: string, docId: string): Promise<void> {
   await localDb.snapshots.delete(snapshotKey(userId, docId));
   clearCrashMirrorSync(userId);
+}
+
+export async function enqueueLocalOp(op: SyncOperation): Promise<void> {
+  await localDb.opQueue.put({ ...op, status: 'pending' });
+}
+
+export async function getPendingLocalOps(userId: string): Promise<QueuedOperationRow[]> {
+  const rows = await localDb.opQueue
+    .where('userId')
+    .equals(userId)
+    .filter((r) => r.status === 'pending')
+    .toArray();
+  return rows.sort((a, b) => a.lamport - b.lamport || a.timestamp - b.timestamp);
+}
+
+export async function markLocalOpsAcked(opIds: string[]): Promise<void> {
+  if (opIds.length === 0) return;
+  await localDb.opQueue.where('opId').anyOf(opIds).modify({ status: 'acked' });
+}
+
+export async function markLocalOpsFailed(opIds: string[], error: string): Promise<void> {
+  if (opIds.length === 0) return;
+  await localDb.opQueue.where('opId').anyOf(opIds).modify({ status: 'failed', error });
+}
+
+export async function listRecentLocalOps(userId: string, limit = 25): Promise<QueuedOperationRow[]> {
+  const rows = await localDb.opQueue.where('userId').equals(userId).toArray();
+  return rows.sort((a, b) => b.timestamp - a.timestamp).slice(0, limit);
 }
 
 export async function corruptLocalSnapshotForDemo(

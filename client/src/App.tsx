@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { hasCapability } from '@statesync/shared';
-import { FolderKanban, Layers, LogOut, Plus } from 'lucide-react';
+import { FolderKanban, Layers, LogOut, Plus, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { LoginView } from './components/LoginView';
 import { ResumeModal } from './components/ResumeModal';
 import { WizardBuilder } from './components/WizardBuilder';
@@ -16,6 +16,9 @@ export function App() {
   const resumeCandidate = useAppStore((s) => s.resumeCandidate);
   const resumeWarning = useAppStore((s) => s.resumeWarning);
   const staleThresholdHours = useAppStore((s) => s.staleThresholdHours);
+  const permissionNotice = useAppStore((s) => s.permissionNotice);
+  const syncStatus = useAppStore((s) => s.syncStatus);
+  const pendingOpCount = useAppStore((s) => s.pendingOpCount);
   const error = useAppStore((s) => s.error);
 
   const initializeAuth = useAppStore((s) => s.initializeAuth);
@@ -26,6 +29,7 @@ export function App() {
   const applySessionSnapshot = useAppStore((s) => s.applySessionSnapshot);
   const discardResumeCandidate = useAppStore((s) => s.discardResumeCandidate);
   const clearError = useAppStore((s) => s.clearError);
+  const clearPermissionNotice = useAppStore((s) => s.clearPermissionNotice);
 
   useSessionCapture();
 
@@ -49,6 +53,28 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
+          <span
+            className={`badge ${
+              syncStatus === 'online'
+                ? 'badge-green'
+                : syncStatus === 'offline'
+                  ? 'badge-amber'
+                  : syncStatus === 'conflict'
+                    ? 'badge-red'
+                    : 'badge-blue'
+            }`}
+            data-testid="sync-status-badge"
+          >
+            {syncStatus === 'offline' ? (
+              <WifiOff size={13} />
+            ) : syncStatus === 'syncing' ? (
+              <RefreshCw size={13} />
+            ) : (
+              <Wifi size={13} />
+            )}
+            {syncStatus.toUpperCase()}
+            {pendingOpCount > 0 ? ` (${pendingOpCount} queued)` : ''}
+          </span>
           <button
             type="button"
             className="btn btn-sm"
@@ -66,6 +92,15 @@ export function App() {
       </header>
 
       <main className="app-container">
+        {permissionNotice && (
+          <div className="alert-banner alert-warning" role="status" data-testid="permission-notice">
+            <span>{permissionNotice}</span>
+            <button type="button" className="btn btn-sm" onClick={clearPermissionNotice}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {error && (
           <div className="alert-banner alert-danger" role="alert">
             <span>{error}</span>

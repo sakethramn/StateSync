@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import {
+  CURRENT_SCHEMA_VERSION,
+  ROLE_CAPABILITIES,
   createDefaultWidget,
+  hasCapability,
   type CalculatorTempState,
+  type ConflictItem,
   type DashboardDraft,
   type DashboardRecord,
   type PendingAction,
@@ -16,7 +20,9 @@ import { apiClient } from '../api/client';
 import {
   deleteLocalSnapshot,
   loadLatestLocalSnapshot,
+  type QueuedOperationRow,
 } from '../storage/localStore';
+import { syncEngine, type ConnectivityStatus } from '../sync/syncEngine';
 
 const TOKEN_KEY = 'statesync_auth_token';
 const DEVICE_ID_KEY = 'statesync_device_id';
@@ -79,6 +85,16 @@ export interface AppState {
   resumeCandidate: SessionState | null;
   resumeWarning: string | undefined;
   staleThresholdHours: number;
+  permissionNotice: string | null;
+
+  // Sync & connectivity state
+  syncStatus: ConnectivityStatus;
+  simulatedOffline: boolean;
+  wsConnected: boolean;
+  pendingOpCount: number;
+  recentOps: QueuedOperationRow[];
+  conflicts: ConflictItem[];
+
   loading: boolean;
   error: string | null;
 
@@ -100,13 +116,25 @@ export interface AppState {
   updateCalculatorTemp: (widgetId: string, patch: Partial<CalculatorTempState>) => void;
   setScratchNotes: (notes: string) => void;
   setLastSnapshot: (snapshot: SessionState) => void;
+  buildCurrentSnapshot: () => SessionState | null;
   checkResumeCandidate: (userId: string) => Promise<void>;
   applySessionSnapshot: (snapshot: SessionState) => void;
   discardResumeCandidate: (snapshot: SessionState) => Promise<void>;
   setStaleThresholdHours: (hours: number) => void;
+  bumpLamportAndFieldVersion: (fieldPath: string, lamport: number, timestamp: number) => void;
+  setSyncStatus: (status: ConnectivityStatus) => void;
+  setWsConnected: (connected: boolean) => void;
+  setSimulatedOffline: (offline: boolean) => void;
+  setQueueTelemetry: (pendingCount: number, recentOps: QueuedOperationRow[]) => void;
+  addConflict: (conflict: ConflictItem) => void;
+  resolveConflict: (conflictId: string, choice: 'local' | 'remote' | 'custom', customValue?: unknown) => void;
+  applyRemoteMergedState: (merged: SessionState) => void;
+  refreshUserRole: () => Promise<void>;
   saveDraftToServer: () => Promise<void>;
   publishDraftToServer: () => Promise<void>;
+  setError: (msg: string | null) => void;
   clearError: () => void;
+  clearPermissionNotice: () => void;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -135,6 +163,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   resumeCandidate: null,
   resumeWarning: undefined,
   staleThresholdHours: 24,
+  permissionNotice: null,
+
+  syncStatus: navigator.onLine ? 'online' : 'offline',
+  simulatedOffline: false,
+  wsConnected: false,
+  pendingOpCount: 0,
+  recentOps: [],
+  conflicts: [],
+
   loading: false,
   error: null,
 
@@ -146,6 +183,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       const { user } = await apiClient.me(token);
       const { dashboards } = await apiClient.listDashboards(token);
       set({ user, dashboards, loading: false });
+      syncEngine.connect(token, user.id, get().deviceId);
+      await syncEngine.refreshPendingMetrics();
       await get().checkResumeCandidate(user.id);
     } catch {
       localStorage.removeItem(TOKEN_KEY);
@@ -154,12 +193,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   login: async (email, password) => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, permissionNotice: null });
     try {
       const { token, user } = await apiClient.login(email, password, get().deviceId);
       localStorage.setItem(TOKEN_KEY, token);
       const { dashboards } = await apiClient.listDashboards(token);
       set({ token, user, dashboards, loading: false });
+      syncEngine.connect(token, user.id, get().deviceId);
+      await syncEngine.refreshPendingMetrics();
       await get().checkResumeCandidate(user.id);
     } catch (err) {
       set({
@@ -171,12 +212,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   logout: async () => {
+    syncEngine.disconnect();
     const token = get().token;
     if (token) {
       try {
         await apiClient.logout(token);
       } catch {
-        // Ignore network errors during logout
+        // Ignore
       }
     }
     localStorage.removeItem(TOKEN_KEY);
@@ -188,6 +230,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeRoute: 'list',
       resumeCandidate: null,
       resumeWarning: undefined,
+      permissionNotice: null,
+      conflicts: [],
     });
   },
 
@@ -270,6 +314,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    void syncEngine.recordAndSyncOperation('workflow.currentStep', step);
   },
 
   updateDraftFields: (patch) => {
@@ -287,12 +332,23 @@ export const useAppStore = create<AppState>((set, get) => ({
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    if (patch.title !== undefined) {
+      void syncEngine.recordAndSyncOperation('draft.title', patch.title);
+    }
+    if (patch.description !== undefined) {
+      void syncEngine.recordAndSyncOperation('draft.description', patch.description);
+    }
+    if (patch.dataSourceId !== undefined) {
+      void syncEngine.recordAndSyncOperation('draft.dataSourceId', patch.dataSourceId);
+    }
   },
 
   addWidget: (type) => {
+    let createdWidget: WidgetConfig | null = null;
     set((state) => {
       if (!state.draft) return state;
       const widget = createDefaultWidget(type, state.draft.dataSourceId, state.draft.widgets.length + 1);
+      createdWidget = widget;
       const nextWidgets = [...state.draft.widgets, widget];
       const nextTemp = { ...state.calculatorTemp };
       if (type === 'calculator') {
@@ -315,20 +371,32 @@ export const useAppStore = create<AppState>((set, get) => ({
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    if (createdWidget) {
+      const w = createdWidget as WidgetConfig;
+      void syncEngine.recordAndSyncOperation(`draft.widget.${w.id}`, w);
+    }
   },
 
   updateWidget: (widgetId, patch) => {
+    let updatedWidget: WidgetConfig | undefined;
     set((state) => {
       if (!state.draft) return state;
-      const nextWidgets = state.draft.widgets.map((w) =>
-        w.id === widgetId ? { ...w, ...patch } : w,
-      );
+      const nextWidgets = state.draft.widgets.map((w) => {
+        if (w.id === widgetId) {
+          updatedWidget = { ...w, ...patch };
+          return updatedWidget;
+        }
+        return w;
+      });
       return {
         draft: { ...state.draft, widgets: nextWidgets },
         revision: state.revision + 1,
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    if (updatedWidget) {
+      void syncEngine.recordAndSyncOperation(`draft.widget.${widgetId}`, updatedWidget);
+    }
   },
 
   removeWidget: (widgetId) => {
@@ -342,17 +410,22 @@ export const useAppStore = create<AppState>((set, get) => ({
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    void syncEngine.recordAndSyncOperation(`draft.widget.${widgetId}`, null);
   },
 
   selectWidget: (widgetId) => {
+    const nextSel = widgetId ? [widgetId] : [];
     set((state) => ({
-      selectedWidgetIds: widgetId ? [widgetId] : [],
+      selectedWidgetIds: nextSel,
       revision: state.revision + 1,
     }));
+    void syncEngine.recordAndSyncOperation('selection.selectedWidgetIds', nextSel);
   },
 
-  setActiveInspectorTab: (tab) =>
-    set((state) => ({ activeInspectorTab: tab, revision: state.revision + 1 })),
+  setActiveInspectorTab: (tab) => {
+    set((state) => ({ activeInspectorTab: tab, revision: state.revision + 1 }));
+    void syncEngine.recordAndSyncOperation('ui.activeTab', tab);
+  },
 
   togglePanel: (panel) => {
     set((state) => ({
@@ -364,6 +437,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   updateCalculatorTemp: (widgetId, patch) => {
+    let nextCalc: CalculatorTempState | undefined;
     set((state) => {
       const existing: CalculatorTempState = state.calculatorTemp[widgetId] ?? {
         widgetId,
@@ -374,50 +448,147 @@ export const useAppStore = create<AppState>((set, get) => ({
         notes: '',
         updatedAt: Date.now(),
       };
+      nextCalc = { ...existing, ...patch, updatedAt: Date.now() };
       return {
         calculatorTemp: {
           ...state.calculatorTemp,
-          [widgetId]: { ...existing, ...patch, updatedAt: Date.now() },
+          [widgetId]: nextCalc,
         },
         revision: state.revision + 1,
         unsavedChangeCount: state.unsavedChangeCount + 1,
       };
     });
+    if (nextCalc) {
+      void syncEngine.recordAndSyncOperation(`temp.calculator.${widgetId}`, nextCalc);
+    }
   },
 
-  setScratchNotes: (notes) =>
+  setScratchNotes: (notes) => {
     set((state) => ({
       scratchNotes: notes,
       revision: state.revision + 1,
       unsavedChangeCount: state.unsavedChangeCount + 1,
-    })),
+    }));
+    void syncEngine.recordAndSyncOperation('temp.scratchNotes', notes);
+  },
 
   setLastSnapshot: (snapshot) => set({ lastSnapshot: snapshot }),
 
+  buildCurrentSnapshot: () => {
+    const s = get();
+    if (!s.user || !s.draft) return null;
+    return {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      userId: s.user.id,
+      docId: s.draft.dashboardId,
+      ui: {
+        scrollY: Math.round(window.scrollY),
+        scrollX: Math.round(window.scrollX),
+        openPanels: s.openPanels,
+        activeTab: s.activeInspectorTab,
+      },
+      navigation: {
+        route: s.activeRoute,
+        historyStack: s.historyStack,
+      },
+      workflow: {
+        currentStep: s.currentStep,
+        stepCompletion: s.stepCompletion,
+      },
+      selection: {
+        selectedWidgetIds: s.selectedWidgetIds,
+      },
+      draft: s.draft,
+      temp: {
+        calculatorInputs: s.calculatorTemp,
+        scratchNotes: s.scratchNotes,
+      },
+      permissions: {
+        role: s.user.role,
+        capabilities: [...ROLE_CAPABILITIES[s.user.role]],
+      },
+      pendingActions: s.pendingActions,
+      meta: {
+        deviceId: s.deviceId,
+        deviceLabel: s.deviceLabel,
+        lastActiveAt: s.lastCaptureTimestamp || Date.now(),
+        revision: s.revision,
+        unsavedChangeCount: s.unsavedChangeCount,
+        lamportClock: s.lamportClock,
+        fieldVersions: s.fieldVersions,
+      },
+    };
+  },
+
   checkResumeCandidate: async (userId) => {
-    const res = await loadLatestLocalSnapshot(userId);
-    if (!res) return;
-    if (res.corrupted) {
-      set({ error: res.warning ?? 'Recovered safely from corrupted local snapshot.' });
+    const localRes = await loadLatestLocalSnapshot(userId);
+    let remoteSnap: SessionState | null = null;
+
+    const token = get().token;
+    if (token && !get().simulatedOffline && navigator.onLine) {
+      try {
+        const res = await apiClient.fetchLatestRemoteSnapshot(token);
+        remoteSnap = res.snapshot;
+      } catch {
+        // Offline or server unavailable
+      }
+    }
+
+    if (localRes?.corrupted && !remoteSnap) {
+      set({ error: localRes.warning ?? 'Recovered safely from corrupted local snapshot.' });
       return;
     }
-    if (!res.state) return;
-    const snap = res.state;
+
+    const localSnap = localRes?.state ?? null;
+    let chosen: SessionState | null = null;
+    let warning: string | undefined = localRes?.warning;
+
+    if (remoteSnap && localSnap) {
+      // Pick whichever has higher lamport clock or newer timestamp
+      if (
+        remoteSnap.meta.lamportClock > localSnap.meta.lamportClock ||
+        remoteSnap.meta.lastActiveAt > localSnap.meta.lastActiveAt
+      ) {
+        chosen = remoteSnap;
+        warning = undefined;
+      } else {
+        chosen = localSnap;
+      }
+    } else {
+      chosen = remoteSnap ?? localSnap;
+    }
+
+    if (!chosen) return;
+
+    const isOtherDevice = chosen.meta.deviceId !== get().deviceId;
     const hasMeaningfulWork =
-      snap.meta.unsavedChangeCount > 0 ||
-      snap.workflow.currentStep > 1 ||
-      Object.keys(snap.temp.calculatorInputs).length > 0 ||
-      snap.navigation.route === 'builder';
+      chosen.meta.unsavedChangeCount > 0 ||
+      chosen.workflow.currentStep > 1 ||
+      Object.keys(chosen.temp.calculatorInputs).length > 0 ||
+      chosen.navigation.route === 'builder' ||
+      isOtherDevice;
 
     if (hasMeaningfulWork) {
       set({
-        resumeCandidate: snap,
-        resumeWarning: res.warning,
+        resumeCandidate: chosen,
+        resumeWarning: warning,
       });
     }
   },
 
   applySessionSnapshot: (snapshot) => {
+    const currentUser = get().user;
+    let notice: string | null = null;
+    if (snapshot.permissions.downgradedFrom && snapshot.permissions.reason) {
+      notice = snapshot.permissions.reason;
+    } else if (
+      currentUser &&
+      snapshot.permissions.role !== currentUser.role &&
+      !hasCapability(currentUser.role, 'dashboard:edit')
+    ) {
+      notice = `Your role changed from "${snapshot.permissions.role}" to "${currentUser.role}". Restored in read-only mode.`;
+    }
+
     set({
       activeRoute: snapshot.navigation.route === 'list' ? 'builder' : snapshot.navigation.route,
       historyStack: snapshot.navigation.historyStack,
@@ -432,11 +603,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       pendingActions: snapshot.pendingActions,
       revision: snapshot.meta.revision + 1,
       unsavedChangeCount: snapshot.meta.unsavedChangeCount,
-      lamportClock: snapshot.meta.lamportClock,
+      lamportClock: Math.max(get().lamportClock, snapshot.meta.lamportClock),
       fieldVersions: snapshot.meta.fieldVersions,
       lastSnapshot: snapshot,
       resumeCandidate: null,
       resumeWarning: undefined,
+      permissionNotice: notice,
     });
     requestAnimationFrame(() => {
       window.scrollTo({
@@ -445,6 +617,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         behavior: 'instant' as ScrollBehavior,
       });
     });
+    // Also fetch any operations missed after snapshot
+    void syncEngine.requestMissedOps();
   },
 
   discardResumeCandidate: async (snapshot) => {
@@ -453,6 +627,130 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setStaleThresholdHours: (hours) => set({ staleThresholdHours: hours }),
+
+  bumpLamportAndFieldVersion: (fieldPath, lamport, timestamp) => {
+    set((state) => ({
+      lamportClock: Math.max(state.lamportClock, lamport),
+      fieldVersions: {
+        ...state.fieldVersions,
+        [fieldPath]: {
+          lamport,
+          deviceId: state.deviceId,
+          updatedAt: timestamp,
+        },
+      },
+    }));
+  },
+
+  setSyncStatus: (syncStatus) => set({ syncStatus }),
+  setWsConnected: (wsConnected) => set({ wsConnected }),
+
+  setSimulatedOffline: (offline) => {
+    set({ simulatedOffline: offline });
+    const { token, user, deviceId } = get();
+    if (offline) {
+      syncEngine.disconnect();
+      set({ syncStatus: 'offline' });
+    } else if (token && user) {
+      syncEngine.connect(token, user.id, deviceId);
+      void syncEngine.flushQueue();
+    }
+  },
+
+  setQueueTelemetry: (pendingOpCount, recentOps) => set({ pendingOpCount, recentOps }),
+
+  addConflict: (conflict) => {
+    set((state) => {
+      const exists = state.conflicts.some(
+        (c) =>
+          !c.resolved &&
+          c.fieldPath === conflict.fieldPath &&
+          c.remoteOpId === conflict.remoteOpId,
+      );
+      if (exists) return state;
+      return {
+        conflicts: [...state.conflicts, conflict],
+        syncStatus: 'conflict',
+      };
+    });
+  },
+
+  resolveConflict: (conflictId, choice, customValue) => {
+    const conflict = get().conflicts.find((c) => c.conflictId === conflictId);
+    if (!conflict) return;
+
+    const chosenValue =
+      choice === 'local'
+        ? conflict.localValue
+        : choice === 'remote'
+          ? conflict.remoteValue
+          : customValue;
+
+    set((state) => {
+      const nextConflicts = state.conflicts.map((c) =>
+        c.conflictId === conflictId ? { ...c, resolved: true } : c,
+      );
+      const anyOpen = nextConflicts.some((c) => !c.resolved);
+      return {
+        conflicts: nextConflicts,
+        syncStatus: anyOpen
+          ? 'conflict'
+          : state.simulatedOffline || !navigator.onLine
+            ? 'offline'
+            : 'online',
+      };
+    });
+
+    // Apply chosen value to store & broadcast winning op
+    if (conflict.fieldPath === 'draft.title' && typeof chosenValue === 'string') {
+      get().updateDraftFields({ title: chosenValue });
+    } else if (conflict.fieldPath === 'draft.description' && typeof chosenValue === 'string') {
+      get().updateDraftFields({ description: chosenValue });
+    } else if (conflict.fieldPath === 'draft.dataSourceId') {
+      get().updateDraftFields({ dataSourceId: (chosenValue as string | null) ?? null });
+    } else if (conflict.fieldPath === 'temp.scratchNotes' && typeof chosenValue === 'string') {
+      get().setScratchNotes(chosenValue);
+    } else if (conflict.fieldPath.startsWith('draft.widget.')) {
+      const widgetId = conflict.fieldPath.slice('draft.widget.'.length);
+      if (chosenValue === null) {
+        get().removeWidget(widgetId);
+      } else if (chosenValue && typeof chosenValue === 'object') {
+        get().updateWidget(widgetId, chosenValue as WidgetConfig);
+      }
+    }
+  },
+
+  applyRemoteMergedState: (merged) => {
+    set({
+      draft: merged.draft,
+      currentStep: merged.workflow.currentStep,
+      stepCompletion: merged.workflow.stepCompletion,
+      selectedWidgetIds: merged.selection.selectedWidgetIds,
+      calculatorTemp: merged.temp.calculatorInputs,
+      scratchNotes: merged.temp.scratchNotes,
+      activeInspectorTab: merged.ui.activeTab,
+      lamportClock: merged.meta.lamportClock,
+      fieldVersions: merged.meta.fieldVersions,
+      revision: merged.meta.revision,
+    });
+  },
+
+  refreshUserRole: async () => {
+    const token = get().token;
+    const prevUser = get().user;
+    if (!token || !prevUser) return;
+    try {
+      const { user } = await apiClient.me(token);
+      if (user.role !== prevUser.role) {
+        const notice = !hasCapability(user.role, 'dashboard:edit')
+          ? `Role updated from "${prevUser.role}" to "${user.role}". Editing disabled (read-only).`
+          : `Role updated from "${prevUser.role}" to "${user.role}".`;
+        set({ user, permissionNotice: notice });
+      }
+    } catch {
+      // Ignore
+    }
+  },
 
   saveDraftToServer: async () => {
     const { token, draft } = get();
@@ -499,5 +797,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  setError: (error) => set({ error }),
   clearError: () => set({ error: null }),
+  clearPermissionNotice: () => set({ permissionNotice: null }),
 }));

@@ -11,6 +11,7 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import { config } from './config.js';
+import { attachSyncSystem } from './sync.js';
 
 interface DashboardRow {
   id: string;
@@ -261,6 +262,8 @@ export function createApp(db: Database.Database): { app: Express; server: http.S
       res.json({ dashboard: mapDashboardRow(updated) });
     },
   );
+
+  attachSyncSystem(app, server, db, authenticate);
 
   return { app, server };
 }

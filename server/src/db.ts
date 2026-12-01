@@ -46,5 +46,34 @@ export function initSchema(db: Database.Database): void {
       last_published_at INTEGER,
       updated_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS operations (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      op_id TEXT NOT NULL UNIQUE,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      doc_id TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      device_label TEXT NOT NULL,
+      lamport INTEGER NOT NULL,
+      base_lamport INTEGER NOT NULL,
+      field_path TEXT NOT NULL,
+      value_json TEXT NOT NULL,
+      timestamp INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_operations_user_doc_seq
+      ON operations(user_id, doc_id, seq);
+
+    CREATE TABLE IF NOT EXISTS session_snapshots (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      doc_id TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      device_label TEXT NOT NULL,
+      lamport INTEGER NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, doc_id)
+    );
   `);
 }

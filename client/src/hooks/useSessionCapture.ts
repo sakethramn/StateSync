@@ -1,62 +1,12 @@
 import { useEffect, useRef } from 'react';
-import {
-  CURRENT_SCHEMA_VERSION,
-  ROLE_CAPABILITIES,
-  type SessionState,
-} from '@statesync/shared';
 import { saveLocalSnapshot, writeCrashMirrorSync } from '../storage/localStore';
 import { useAppStore } from '../store/useAppStore';
-
-export function buildCurrentSessionState(): SessionState | null {
-  const s = useAppStore.getState();
-  if (!s.user || !s.draft) return null;
-
-  return {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    userId: s.user.id,
-    docId: s.draft.dashboardId,
-    ui: {
-      scrollY: Math.round(window.scrollY),
-      scrollX: Math.round(window.scrollX),
-      openPanels: s.openPanels,
-      activeTab: s.activeInspectorTab,
-    },
-    navigation: {
-      route: s.activeRoute,
-      historyStack: s.historyStack,
-    },
-    workflow: {
-      currentStep: s.currentStep,
-      stepCompletion: s.stepCompletion,
-    },
-    selection: {
-      selectedWidgetIds: s.selectedWidgetIds,
-    },
-    draft: s.draft,
-    temp: {
-      calculatorInputs: s.calculatorTemp,
-      scratchNotes: s.scratchNotes,
-    },
-    permissions: {
-      role: s.user.role,
-      capabilities: [...ROLE_CAPABILITIES[s.user.role]],
-    },
-    pendingActions: s.pendingActions,
-    meta: {
-      deviceId: s.deviceId,
-      deviceLabel: s.deviceLabel,
-      lastActiveAt: s.lastCaptureTimestamp || Date.now(),
-      revision: s.revision,
-      unsavedChangeCount: s.unsavedChangeCount,
-      lamportClock: s.lamportClock,
-      fieldVersions: s.fieldVersions,
-    },
-  };
-}
+import { syncEngine } from '../sync/syncEngine';
 
 export function useSessionCapture(): void {
   const user = useAppStore((s) => s.user);
   const draft = useAppStore((s) => s.draft);
+  const token = useAppStore((s) => s.token);
   const currentStep = useAppStore((s) => s.currentStep);
   const selectedWidgetIds = useAppStore((s) => s.selectedWidgetIds);
   const activeInspectorTab = useAppStore((s) => s.activeInspectorTab);
@@ -65,19 +15,20 @@ export function useSessionCapture(): void {
   const scratchNotes = useAppStore((s) => s.scratchNotes);
   const activeRoute = useAppStore((s) => s.activeRoute);
   const revision = useAppStore((s) => s.revision);
+  const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const setLastSnapshot = useAppStore((s) => s.setLastSnapshot);
 
   const timerRef = useRef<number | null>(null);
 
   const persistNow = () => {
-    const snapshot = buildCurrentSessionState();
+    const snapshot = useAppStore.getState().buildCurrentSnapshot();
     if (!snapshot) return;
     snapshot.meta.lastActiveAt = Date.now();
     setLastSnapshot(snapshot);
     void saveLocalSnapshot(snapshot);
+    void syncEngine.pushSnapshot(snapshot);
   };
 
-  // Debounced capture on state changes
   useEffect(() => {
     if (!user || !draft) return;
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -102,7 +53,6 @@ export function useSessionCapture(): void {
     revision,
   ]);
 
-  // Capture scroll position with debounce, and flush on visibilitychange + beforeunload
   useEffect(() => {
     if (!user || !draft) return;
 
@@ -117,15 +67,23 @@ export function useSessionCapture(): void {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         persistNow();
+      } else if (document.visibilityState === 'visible') {
+        void useAppStore.getState().refreshUserRole();
       }
     };
 
     const onBeforeUnload = () => {
-      const snapshot = buildCurrentSessionState();
+      const snapshot = useAppStore.getState().buildCurrentSnapshot();
       if (!snapshot) return;
       snapshot.meta.lastActiveAt = Date.now();
       writeCrashMirrorSync(snapshot);
       void saveLocalSnapshot(snapshot);
+      if (token && !simulatedOffline && navigator.onLine) {
+        const blob = new Blob([JSON.stringify({ token, snapshot })], {
+          type: 'application/json',
+        });
+        navigator.sendBeacon('/api/sync/snapshot/beacon', blob);
+      }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -139,5 +97,5 @@ export function useSessionCapture(): void {
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, draft?.dashboardId]);
+  }, [user?.id, draft?.dashboardId, token, simulatedOffline]);
 }

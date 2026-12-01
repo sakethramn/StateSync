@@ -1,4 +1,12 @@
-import type { DashboardRecord, Role, UserProfile, WidgetConfig } from '@statesync/shared';
+import type {
+  DashboardRecord,
+  Role,
+  SessionState,
+  StoredServerOperation,
+  SyncOperation,
+  UserProfile,
+  WidgetConfig,
+} from '@statesync/shared';
 
 const API_BASE = '';
 
@@ -96,5 +104,30 @@ export const apiClient = {
       { method: 'POST', body: JSON.stringify({ role }) },
       token,
     );
+  },
+  pushSyncOps(token: string, ops: SyncOperation[]) {
+    return request<{ ackedOpIds: string[]; latestSeq: number }>(
+      '/api/sync/ops',
+      { method: 'POST', body: JSON.stringify({ ops }) },
+      token,
+    );
+  },
+  fetchMissedOps(token: string, docId: string, sinceSeq: number) {
+    const params = new URLSearchParams({ docId, sinceSeq: String(sinceSeq) });
+    return request<{ ops: StoredServerOperation[]; latestSeq: number }>(
+      `/api/sync/ops?${params.toString()}`,
+      {},
+      token,
+    );
+  },
+  saveRemoteSnapshot(token: string, snapshot: SessionState) {
+    return request<{ snapshot: SessionState }>(
+      '/api/sync/snapshot',
+      { method: 'PUT', body: JSON.stringify({ snapshot }) },
+      token,
+    );
+  },
+  fetchLatestRemoteSnapshot(token: string) {
+    return request<{ snapshot: SessionState | null }>('/api/sync/snapshots/latest', {}, token);
   },
 };
