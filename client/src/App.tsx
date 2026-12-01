@@ -1,9 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { hasCapability } from '@statesync/shared';
-import { FolderKanban, GitMerge, Layers, LogOut, Plus, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import {
+  Bug,
+  FolderKanban,
+  GitMerge,
+  Layers,
+  LogOut,
+  MonitorSmartphone,
+  Plus,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 import { ConflictModal } from './components/ConflictModal';
+import { DeveloperPanel } from './components/DeveloperPanel';
 import { LoginView } from './components/LoginView';
 import { ResumeModal } from './components/ResumeModal';
+import { TwoDeviceDemo } from './components/TwoDeviceDemo';
 import { WizardBuilder } from './components/WizardBuilder';
 import { useSessionCapture } from './hooks/useSessionCapture';
 import { useAppStore } from './store/useAppStore';
@@ -39,6 +52,8 @@ export function App() {
   const setConflictModalOpen = useAppStore((s) => s.setConflictModalOpen);
   const clearError = useAppStore((s) => s.clearError);
   const clearPermissionNotice = useAppStore((s) => s.clearPermissionNotice);
+
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
 
   useSessionCapture();
 
@@ -129,6 +144,22 @@ export function App() {
             onClick={() => setActiveRoute('list')}
           >
             <FolderKanban size={14} /> Dashboards
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${activeRoute === 'demo' ? 'btn-primary' : ''}`}
+            onClick={() => setActiveRoute('demo')}
+            data-testid="nav-two-device-demo"
+          >
+            <MonitorSmartphone size={14} /> Two-Device Demo
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${devPanelOpen ? 'btn-primary' : ''}`}
+            onClick={() => setDevPanelOpen((v) => !v)}
+            data-testid="toggle-dev-panel"
+          >
+            <Bug size={14} /> Dev Panel
           </button>
           <span className="badge badge-slate">
             {user.name} · {user.role}
@@ -271,7 +302,10 @@ export function App() {
         )}
 
         {activeRoute === 'builder' && <WizardBuilder />}
+        {activeRoute === 'demo' && <TwoDeviceDemo />}
       </main>
+
+      <DeveloperPanel open={devPanelOpen} onClose={() => setDevPanelOpen(false)} />
     </div>
   );
 }
