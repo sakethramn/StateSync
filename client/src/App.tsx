@@ -6,6 +6,7 @@ import { ResumeModal } from './components/ResumeModal';
 import { WizardBuilder } from './components/WizardBuilder';
 import { useSessionCapture } from './hooks/useSessionCapture';
 import { useAppStore } from './store/useAppStore';
+import { syncEngine } from './sync/syncEngine';
 
 export function App() {
   const user = useAppStore((s) => s.user);
@@ -18,6 +19,7 @@ export function App() {
   const staleThresholdHours = useAppStore((s) => s.staleThresholdHours);
   const permissionNotice = useAppStore((s) => s.permissionNotice);
   const syncStatus = useAppStore((s) => s.syncStatus);
+  const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const pendingOpCount = useAppStore((s) => s.pendingOpCount);
   const error = useAppStore((s) => s.error);
 
@@ -28,6 +30,7 @@ export function App() {
   const setActiveRoute = useAppStore((s) => s.setActiveRoute);
   const applySessionSnapshot = useAppStore((s) => s.applySessionSnapshot);
   const discardResumeCandidate = useAppStore((s) => s.discardResumeCandidate);
+  const setSimulatedOffline = useAppStore((s) => s.setSimulatedOffline);
   const clearError = useAppStore((s) => s.clearError);
   const clearPermissionNotice = useAppStore((s) => s.clearPermissionNotice);
 
@@ -36,6 +39,28 @@ export function App() {
   useEffect(() => {
     void initializeAuth();
   }, [initializeAuth]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      const state = useAppStore.getState();
+      if (!state.simulatedOffline && state.token && state.user) {
+        syncEngine.connect(state.token, state.user.id, state.deviceId);
+        void syncEngine.flushQueue();
+        const snap = state.buildCurrentSnapshot();
+        if (snap) void syncEngine.pushSnapshot(snap);
+      }
+    };
+    const handleOffline = () => {
+      syncEngine.disconnect();
+      useAppStore.getState().setSyncStatus('offline');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   if (!user) {
     return <LoginView />;
@@ -75,6 +100,14 @@ export function App() {
             {syncStatus.toUpperCase()}
             {pendingOpCount > 0 ? ` (${pendingOpCount} queued)` : ''}
           </span>
+          <button
+            type="button"
+            className={`btn btn-sm ${simulatedOffline ? 'btn-danger' : ''}`}
+            onClick={() => setSimulatedOffline(!simulatedOffline)}
+            data-testid="simulate-offline-toggle"
+          >
+            {simulatedOffline ? 'Go Online' : 'Simulate Offline'}
+          </button>
           <button
             type="button"
             className="btn btn-sm"
