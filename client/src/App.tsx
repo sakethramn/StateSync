@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { hasCapability } from '@statesync/shared';
-import { FolderKanban, Layers, LogOut, Plus, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { FolderKanban, GitMerge, Layers, LogOut, Plus, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { ConflictModal } from './components/ConflictModal';
 import { LoginView } from './components/LoginView';
 import { ResumeModal } from './components/ResumeModal';
 import { WizardBuilder } from './components/WizardBuilder';
 import { useSessionCapture } from './hooks/useSessionCapture';
 import { useAppStore } from './store/useAppStore';
 import { syncEngine } from './sync/syncEngine';
+import { tabSync } from './sync/tabSync';
 
 export function App() {
   const user = useAppStore((s) => s.user);
@@ -21,6 +23,8 @@ export function App() {
   const syncStatus = useAppStore((s) => s.syncStatus);
   const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const pendingOpCount = useAppStore((s) => s.pendingOpCount);
+  const conflicts = useAppStore((s) => s.conflicts);
+  const conflictModalOpen = useAppStore((s) => s.conflictModalOpen);
   const error = useAppStore((s) => s.error);
 
   const initializeAuth = useAppStore((s) => s.initializeAuth);
@@ -31,6 +35,8 @@ export function App() {
   const applySessionSnapshot = useAppStore((s) => s.applySessionSnapshot);
   const discardResumeCandidate = useAppStore((s) => s.discardResumeCandidate);
   const setSimulatedOffline = useAppStore((s) => s.setSimulatedOffline);
+  const resolveConflict = useAppStore((s) => s.resolveConflict);
+  const setConflictModalOpen = useAppStore((s) => s.setConflictModalOpen);
   const clearError = useAppStore((s) => s.clearError);
   const clearPermissionNotice = useAppStore((s) => s.clearPermissionNotice);
 
@@ -39,6 +45,14 @@ export function App() {
   useEffect(() => {
     void initializeAuth();
   }, [initializeAuth]);
+
+  useEffect(() => {
+    tabSync.start(
+      (snap) => useAppStore.getState().applyTabMirrorState(snap),
+      () => void useAppStore.getState().logout(),
+    );
+    return () => tabSync.stop();
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -67,6 +81,7 @@ export function App() {
   }
 
   const canEdit = hasCapability(user.role, 'dashboard:edit');
+  const openConflicts = conflicts.filter((c) => !c.resolved);
 
   return (
     <div>
@@ -125,6 +140,25 @@ export function App() {
       </header>
 
       <main className="app-container">
+        {openConflicts.length > 0 && (
+          <div className="alert-banner alert-danger" role="alert" data-testid="conflict-banner">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <GitMerge size={16} />
+              <span>
+                <strong>{openConflicts.length} sync conflict(s)</strong> require your review.
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => setConflictModalOpen(true)}
+              data-testid="open-conflict-modal-btn"
+            >
+              Resolve Conflicts
+            </button>
+          </div>
+        )}
+
         {permissionNotice && (
           <div className="alert-banner alert-warning" role="status" data-testid="permission-notice">
             <span>{permissionNotice}</span>
@@ -141,6 +175,14 @@ export function App() {
               Dismiss
             </button>
           </div>
+        )}
+
+        {conflictModalOpen && openConflicts.length > 0 && (
+          <ConflictModal
+            conflicts={conflicts}
+            onResolve={resolveConflict}
+            onClose={() => setConflictModalOpen(false)}
+          />
         )}
 
         {resumeCandidate && (

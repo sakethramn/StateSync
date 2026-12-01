@@ -241,7 +241,7 @@ export function createApp(db: Database.Database): { app: Express; server: http.S
     '/api/dashboards/:id/publish',
     authenticate,
     requireCapability('dashboard:publish'),
-    (req, res) => {
+    (req: AuthenticatedRequest, res) => {
       const existing = db
         .prepare('SELECT * FROM dashboards WHERE id = ?')
         .get(req.params.id) as DashboardRow | undefined;
@@ -249,17 +249,90 @@ export function createApp(db: Database.Database): { app: Express; server: http.S
         res.status(404).json({ error: 'Dashboard not found' });
         return;
       }
+
+      const { idempotencyKey, interruptAfterStage } = (req.body ?? {}) as {
+        idempotencyKey?: string;
+        interruptAfterStage?: 'validating' | 'preparing';
+      };
+
+      const key = idempotencyKey?.trim() || `pub-${req.params.id}-${Date.now()}`;
       const now = Date.now();
-      const nextVersion = existing.published_version + 1;
-      db.prepare(
-        `UPDATE dashboards
-         SET published_version = ?, status = 'published', last_published_at = ?, updated_at = ?
-         WHERE id = ?`,
-      ).run(nextVersion, now, now, req.params.id);
-      const updated = db
-        .prepare('SELECT * FROM dashboards WHERE id = ?')
-        .get(req.params.id) as DashboardRow;
-      res.json({ dashboard: mapDashboardRow(updated) });
+
+      const existingRun = db
+        .prepare('SELECT * FROM publish_runs WHERE idempotency_key = ?')
+        .get(key) as
+        | {
+            idempotency_key: string;
+            stage: string;
+            published_version: number | null;
+            result_json: string | null;
+          }
+        | undefined;
+
+      if (existingRun && existingRun.stage === 'completed' && existingRun.result_json) {
+        res.json({
+          dashboard: JSON.parse(existingRun.result_json) as DashboardRecord,
+          stage: 'completed',
+          idempotencyKey: key,
+          idempotentReplay: true,
+        });
+        return;
+      }
+
+      if (interruptAfterStage === 'validating' || interruptAfterStage === 'preparing') {
+        db.prepare(
+          `INSERT INTO publish_runs (idempotency_key, dashboard_id, user_id, stage, published_version, result_json, updated_at)
+           VALUES (?, ?, ?, ?, NULL, NULL, ?)
+           ON CONFLICT(idempotency_key) DO UPDATE SET stage = excluded.stage, updated_at = excluded.updated_at`,
+        ).run(key, req.params.id, req.user!.id, interruptAfterStage, now);
+
+        db.prepare(`UPDATE dashboards SET status = 'publishing', updated_at = ? WHERE id = ?`).run(
+          now,
+          req.params.id,
+        );
+
+        res.status(202).json({
+          interrupted: true,
+          stage: interruptAfterStage,
+          idempotencyKey: key,
+          message: `Publish interrupted during "${interruptAfterStage}" stage. Safe to resume with the same idempotency key.`,
+        });
+        return;
+      }
+
+      const publishTx = db.transaction(() => {
+        const nextVersion = existing.published_version + 1;
+        db.prepare(
+          `UPDATE dashboards
+           SET published_version = ?, status = 'published', last_published_at = ?, updated_at = ?
+           WHERE id = ?`,
+        ).run(nextVersion, now, now, req.params.id);
+
+        const updatedRow = db
+          .prepare('SELECT * FROM dashboards WHERE id = ?')
+          .get(req.params.id) as DashboardRow;
+        const mapped = mapDashboardRow(updatedRow);
+
+        db.prepare(
+          `INSERT INTO publish_runs (idempotency_key, dashboard_id, user_id, stage, published_version, result_json, updated_at)
+           VALUES (?, ?, ?, 'completed', ?, ?, ?)
+           ON CONFLICT(idempotency_key) DO UPDATE SET
+             stage = 'completed',
+             published_version = excluded.published_version,
+             result_json = excluded.result_json,
+             updated_at = excluded.updated_at`,
+        ).run(key, req.params.id, req.user!.id, nextVersion, JSON.stringify(mapped), now);
+
+        return mapped;
+      });
+
+      const dashboard = publishTx();
+      res.json({
+        dashboard,
+        stage: 'completed',
+        idempotencyKey: key,
+        idempotentReplay: false,
+      });
     },
   );
 

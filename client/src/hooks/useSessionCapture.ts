@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { saveLocalSnapshot, writeCrashMirrorSync } from '../storage/localStore';
 import { useAppStore } from '../store/useAppStore';
 import { syncEngine } from '../sync/syncEngine';
+import { tabSync } from '../sync/tabSync';
 
 export function useSessionCapture(): void {
   const user = useAppStore((s) => s.user);
@@ -27,6 +28,7 @@ export function useSessionCapture(): void {
     setLastSnapshot(snapshot);
     void saveLocalSnapshot(snapshot);
     void syncEngine.pushSnapshot(snapshot);
+    tabSync.broadcastState(snapshot);
   };
 
   useEffect(() => {

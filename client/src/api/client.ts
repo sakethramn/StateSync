@@ -91,10 +91,21 @@ export const apiClient = {
       token,
     );
   },
-  publishDashboard(token: string, id: string) {
-    return request<{ dashboard: DashboardRecord }>(
+  publishDashboard(
+    token: string,
+    id: string,
+    options?: { idempotencyKey?: string; interruptAfterStage?: 'validating' | 'preparing' },
+  ) {
+    return request<{
+      dashboard?: DashboardRecord;
+      interrupted?: boolean;
+      stage: string;
+      idempotencyKey: string;
+      idempotentReplay?: boolean;
+      message?: string;
+    }>(
       `/api/dashboards/${id}/publish`,
-      { method: 'POST' },
+      { method: 'POST', body: JSON.stringify(options ?? {}) },
       token,
     );
   },

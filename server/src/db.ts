@@ -75,5 +75,15 @@ export function initSchema(db: Database.Database): void {
       updated_at INTEGER NOT NULL,
       PRIMARY KEY (user_id, doc_id)
     );
+
+    CREATE TABLE IF NOT EXISTS publish_runs (
+      idempotency_key TEXT PRIMARY KEY,
+      dashboard_id TEXT NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      stage TEXT NOT NULL,
+      published_version INTEGER,
+      result_json TEXT,
+      updated_at INTEGER NOT NULL
+    );
   `);
 }

@@ -94,6 +94,9 @@ export interface AppState {
   pendingOpCount: number;
   recentOps: QueuedOperationRow[];
   conflicts: ConflictItem[];
+  conflictLog: ConflictItem[];
+  conflictModalOpen: boolean;
+  lastPublishNote: string | null;
 
   loading: boolean;
   error: string | null;
@@ -128,10 +131,12 @@ export interface AppState {
   setQueueTelemetry: (pendingCount: number, recentOps: QueuedOperationRow[]) => void;
   addConflict: (conflict: ConflictItem) => void;
   resolveConflict: (conflictId: string, choice: 'local' | 'remote' | 'custom', customValue?: unknown) => void;
+  setConflictModalOpen: (open: boolean) => void;
   applyRemoteMergedState: (merged: SessionState) => void;
+  applyTabMirrorState: (snapshot: SessionState) => void;
   refreshUserRole: () => Promise<void>;
   saveDraftToServer: () => Promise<void>;
-  publishDraftToServer: () => Promise<void>;
+  publishDraftToServer: (options?: { simulateInterrupt?: boolean; idempotencyKey?: string }) => Promise<void>;
   setError: (msg: string | null) => void;
   clearError: () => void;
   clearPermissionNotice: () => void;
@@ -171,6 +176,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   pendingOpCount: 0,
   recentOps: [],
   conflicts: [],
+  conflictLog: [],
+  conflictModalOpen: false,
+  lastPublishNote: null,
 
   loading: false,
   error: null,
@@ -670,6 +678,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (exists) return state;
       return {
         conflicts: [...state.conflicts, conflict],
+        conflictLog: [conflict, ...state.conflictLog].slice(0, 50),
+        conflictModalOpen: true,
         syncStatus: 'conflict',
       };
     });
@@ -690,9 +700,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       const nextConflicts = state.conflicts.map((c) =>
         c.conflictId === conflictId ? { ...c, resolved: true } : c,
       );
+      const nextLog = state.conflictLog.map((c) =>
+        c.conflictId === conflictId ? { ...c, resolved: true } : c,
+      );
       const anyOpen = nextConflicts.some((c) => !c.resolved);
       return {
         conflicts: nextConflicts,
+        conflictLog: nextLog,
+        conflictModalOpen: anyOpen,
+        lamportClock: Math.max(state.lamportClock, conflict.localLamport, conflict.remoteLamport) + 1,
         syncStatus: anyOpen
           ? 'conflict'
           : state.simulatedOffline || !navigator.onLine
@@ -701,7 +717,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // Apply chosen value to store & broadcast winning op
     if (conflict.fieldPath === 'draft.title' && typeof chosenValue === 'string') {
       get().updateDraftFields({ title: chosenValue });
     } else if (conflict.fieldPath === 'draft.description' && typeof chosenValue === 'string') {
@@ -720,6 +735,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  setConflictModalOpen: (conflictModalOpen) => set({ conflictModalOpen }),
+
   applyRemoteMergedState: (merged) => {
     set({
       draft: merged.draft,
@@ -732,6 +749,28 @@ export const useAppStore = create<AppState>((set, get) => ({
       lamportClock: merged.meta.lamportClock,
       fieldVersions: merged.meta.fieldVersions,
       revision: merged.meta.revision,
+    });
+  },
+
+  applyTabMirrorState: (snapshot) => {
+    const current = get();
+    if (!current.user || current.user.id !== snapshot.userId) return;
+    if (snapshot.meta.revision <= current.revision && current.draft?.dashboardId === snapshot.docId) {
+      return;
+    }
+    set({
+      draft: snapshot.draft,
+      currentStep: snapshot.workflow.currentStep,
+      stepCompletion: snapshot.workflow.stepCompletion,
+      selectedWidgetIds: snapshot.selection.selectedWidgetIds,
+      calculatorTemp: snapshot.temp.calculatorInputs,
+      scratchNotes: snapshot.temp.scratchNotes,
+      activeInspectorTab: snapshot.ui.activeTab,
+      pendingActions: snapshot.pendingActions,
+      revision: snapshot.meta.revision,
+      unsavedChangeCount: snapshot.meta.unsavedChangeCount,
+      lamportClock: Math.max(current.lamportClock, snapshot.meta.lamportClock),
+      fieldVersions: snapshot.meta.fieldVersions,
     });
   },
 
@@ -773,10 +812,42 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  publishDraftToServer: async () => {
-    const { token, draft } = get();
+  publishDraftToServer: async (options) => {
+    const { token, draft, pendingActions, revision } = get();
     if (!token || !draft) return;
-    set({ loading: true, error: null });
+
+    const existingPending = pendingActions.find(
+      (a) => a.type === 'publish' && a.dashboardId === draft.dashboardId && a.status !== 'completed',
+    );
+    const idempotencyKey =
+      options?.idempotencyKey ??
+      existingPending?.idempotencyKey ??
+      `pub-${draft.dashboardId}-r${revision}-${Date.now().toString(36)}`;
+
+    const now = Date.now();
+    const activeAction: PendingAction = {
+      id: existingPending?.id ?? `act-${idempotencyKey}`,
+      type: 'publish',
+      dashboardId: draft.dashboardId,
+      idempotencyKey,
+      stage: 'validating',
+      status: 'in_progress',
+      attempts: (existingPending?.attempts ?? 0) + 1,
+      createdAt: existingPending?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    set((state) => ({
+      loading: true,
+      error: null,
+      lastPublishNote: null,
+      pendingActions: [
+        ...state.pendingActions.filter((a) => a.id !== activeAction.id),
+        activeAction,
+      ],
+      revision: state.revision + 1,
+    }));
+
     try {
       await apiClient.updateDashboard(token, draft.dashboardId, {
         title: draft.title,
@@ -784,16 +855,60 @@ export const useAppStore = create<AppState>((set, get) => ({
         dataSourceId: draft.dataSourceId,
         widgets: draft.widgets,
       });
-      const { dashboard } = await apiClient.publishDashboard(token, draft.dashboardId);
+
+      const res = await apiClient.publishDashboard(token, draft.dashboardId, {
+        idempotencyKey,
+        interruptAfterStage: options?.simulateInterrupt ? 'preparing' : undefined,
+      });
+
+      if (res.interrupted) {
+        set((state) => ({
+          loading: false,
+          draft: state.draft ? { ...state.draft, status: 'publishing' } : null,
+          pendingActions: state.pendingActions.map((a) =>
+            a.id === activeAction.id
+              ? { ...a, stage: 'preparing', status: 'in_progress', updatedAt: Date.now() }
+              : a,
+          ),
+          lastPublishNote: res.message ?? 'Publish interrupted midway. Safe to resume.',
+          revision: state.revision + 1,
+        }));
+        return;
+      }
+
+      if (res.dashboard) {
+        const publishedDash = res.dashboard;
+        set((state) => ({
+          loading: false,
+          unsavedChangeCount: 0,
+          draft: recordToDraft(publishedDash),
+          stepCompletion: { ...state.stepCompletion, 5: true },
+          pendingActions: state.pendingActions.map((a) =>
+            a.id === activeAction.id
+              ? { ...a, stage: 'completed', status: 'completed', updatedAt: Date.now() }
+              : a,
+          ),
+          lastPublishNote: res.idempotentReplay
+            ? `Idempotent replay: v${publishedDash.publishedVersion} already committed for key ${idempotencyKey}.`
+            : `Published v${publishedDash.publishedVersion} (key: ${idempotencyKey}).`,
+          dashboards: state.dashboards.map((d) =>
+            d.id === publishedDash.id ? publishedDash : d,
+          ),
+          revision: state.revision + 1,
+        }));
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Publish failed';
       set((state) => ({
         loading: false,
-        unsavedChangeCount: 0,
-        draft: recordToDraft(dashboard),
-        stepCompletion: { ...state.stepCompletion, 5: true },
-        dashboards: state.dashboards.map((d) => (d.id === dashboard.id ? dashboard : d)),
+        error: msg,
+        pendingActions: state.pendingActions.map((a) =>
+          a.id === activeAction.id
+            ? { ...a, stage: 'failed', status: 'failed', error: msg, updatedAt: Date.now() }
+            : a,
+        ),
+        revision: state.revision + 1,
       }));
-    } catch (err) {
-      set({ loading: false, error: err instanceof Error ? err.message : 'Publish failed' });
     }
   },
 

@@ -30,6 +30,8 @@ export function WizardBuilder() {
   const activeInspectorTab = useAppStore((s) => s.activeInspectorTab);
   const calculatorTemp = useAppStore((s) => s.calculatorTemp);
   const scratchNotes = useAppStore((s) => s.scratchNotes);
+  const pendingActions = useAppStore((s) => s.pendingActions);
+  const lastPublishNote = useAppStore((s) => s.lastPublishNote);
   const loading = useAppStore((s) => s.loading);
 
   const setActiveRoute = useAppStore((s) => s.setActiveRoute);
@@ -52,6 +54,9 @@ export function WizardBuilder() {
   const readOnly = !canEdit;
   const selectedWidget = draft.widgets.find((w) => selectedWidgetIds.includes(w.id)) ?? null;
   const ds = getDataSourceById(draft.dataSourceId);
+  const activePublishAction = pendingActions.find(
+    (a) => a.type === 'publish' && a.dashboardId === draft.dashboardId && a.status !== 'completed',
+  );
 
   return (
     <section aria-label="Dashboard Builder">
@@ -282,9 +287,66 @@ export function WizardBuilder() {
             <div>
               <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>5. Publish Dashboard</h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                Publishing validates your data source, saves the widget layout, and increments the
-                live published version.
+                Publishing validates your data source, prepares a snapshot, and commits the new
+                live version using an idempotency key so interrupted publishes can safely resume or
+                retry without duplicating versions.
               </p>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 8,
+                  marginBottom: 14,
+                }}
+              >
+                {(['validating', 'preparing', 'publishing', 'completed'] as const).map((stg) => {
+                  const isActive = activePublishAction?.stage === stg;
+                  const isDone =
+                    draft.status === 'published' &&
+                    !activePublishAction &&
+                    (stg === 'completed' || stg === 'validating' || stg === 'preparing' || stg === 'publishing');
+                  return (
+                    <div
+                      key={stg}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: `1px solid ${isActive ? 'var(--warning)' : isDone ? '#a7f3d0' : 'var(--border)'}`,
+                        background: isActive
+                          ? 'var(--warning-soft)'
+                          : isDone
+                            ? 'var(--success-soft)'
+                            : 'var(--surface-alt)',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {stg}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {activePublishAction && (
+                <div className="alert-banner alert-warning" data-testid="interrupted-publish-banner">
+                  <div>
+                    <strong>Publish paused at “{activePublishAction.stage}” stage</strong>
+                    <div style={{ fontSize: '0.8rem' }}>
+                      Idempotency key: <code>{activePublishAction.idempotencyKey}</code> · Attempts:{' '}
+                      {activePublishAction.attempts}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {lastPublishNote && (
+                <div className="alert-banner alert-info" data-testid="publish-note">
+                  <span>{lastPublishNote}</span>
+                </div>
+              )}
+
               {!canPublish ? (
                 <div className="alert-banner alert-danger">
                   <span>
@@ -292,16 +354,40 @@ export function WizardBuilder() {
                   </span>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={loading || !draft.dataSourceId || draft.widgets.length === 0}
-                  onClick={() => void publishDraftToServer()}
-                  data-testid="publish-btn"
-                >
-                  <Rocket size={16} />{' '}
-                  {loading ? 'Publishing...' : `Publish v${draft.publishedVersion + 1}`}
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={loading || !draft.dataSourceId || draft.widgets.length === 0}
+                    onClick={() =>
+                      void publishDraftToServer(
+                        activePublishAction
+                          ? { idempotencyKey: activePublishAction.idempotencyKey }
+                          : undefined,
+                      )
+                    }
+                    data-testid="publish-btn"
+                  >
+                    <Rocket size={16} />{' '}
+                    {loading
+                      ? 'Publishing...'
+                      : activePublishAction
+                        ? 'Resume / Retry Publish (Idempotent)'
+                        : `Publish v${draft.publishedVersion + 1}`}
+                  </button>
+
+                  {!activePublishAction && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={loading || !draft.dataSourceId || draft.widgets.length === 0}
+                      onClick={() => void publishDraftToServer({ simulateInterrupt: true })}
+                      data-testid="simulate-interrupt-publish-btn"
+                    >
+                      Simulate Interrupt Mid-Publish
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
