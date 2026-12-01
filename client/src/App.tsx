@@ -1,0 +1,140 @@
+import { useEffect } from 'react';
+import { hasCapability } from '@statesync/shared';
+import { FolderKanban, Layers, LogOut, Plus } from 'lucide-react';
+import { LoginView } from './components/LoginView';
+import { WizardBuilder } from './components/WizardBuilder';
+import { useAppStore } from './store/useAppStore';
+
+export function App() {
+  const user = useAppStore((s) => s.user);
+  const dashboards = useAppStore((s) => s.dashboards);
+  const activeRoute = useAppStore((s) => s.activeRoute);
+  const deviceLabel = useAppStore((s) => s.deviceLabel);
+  const error = useAppStore((s) => s.error);
+
+  const initializeAuth = useAppStore((s) => s.initializeAuth);
+  const logout = useAppStore((s) => s.logout);
+  const openDashboard = useAppStore((s) => s.openDashboard);
+  const createNewDashboard = useAppStore((s) => s.createNewDashboard);
+  const setActiveRoute = useAppStore((s) => s.setActiveRoute);
+  const clearError = useAppStore((s) => s.clearError);
+
+  useEffect(() => {
+    void initializeAuth();
+  }, [initializeAuth]);
+
+  if (!user) {
+    return <LoginView />;
+  }
+
+  const canEdit = hasCapability(user.role, 'dashboard:edit');
+
+  return (
+    <div>
+      <header className="topbar">
+        <div className="topbar-brand">
+          <Layers size={20} color="#60a5fa" />
+          <span>StateSync Web</span>
+          <span className="badge badge-blue">{deviceLabel}</span>
+        </div>
+
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setActiveRoute('list')}
+          >
+            <FolderKanban size={14} /> Dashboards
+          </button>
+          <span className="badge badge-slate">
+            {user.name} · {user.role}
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => void logout()}>
+            <LogOut size={14} /> Sign Out
+          </button>
+        </div>
+      </header>
+
+      <main className="app-container">
+        {error && (
+          <div className="alert-banner alert-danger" role="alert">
+            <span>{error}</span>
+            <button type="button" className="btn btn-sm" onClick={clearError}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {activeRoute === 'list' && (
+          <section>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Your Dashboards</h1>
+                <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                  Open a dashboard to enter the 5-step resumable builder workflow.
+                </p>
+              </div>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void createNewDashboard()}
+                  data-testid="new-dashboard-btn"
+                >
+                  <Plus size={16} /> New Dashboard
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
+              {dashboards.map((dash) => (
+                <article key={dash.id} className="card" style={{ padding: 18 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{dash.title}</h2>
+                    <span
+                      className={`badge ${dash.status === 'published' ? 'badge-green' : 'badge-amber'}`}
+                    >
+                      {dash.status}
+                    </span>
+                  </div>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', minHeight: 38 }}>
+                    {dash.description || 'No description'}
+                  </p>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: 12,
+                    }}
+                  >
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {dash.widgets.length} widgets · v{dash.publishedVersion}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => openDashboard(dash.id)}
+                      data-testid={`open-dash-${dash.id}`}
+                    >
+                      Open Builder
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeRoute === 'builder' && <WizardBuilder />}
+      </main>
+    </div>
+  );
+}

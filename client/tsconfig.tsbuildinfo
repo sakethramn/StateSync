@@ -1,0 +1,1 @@
+{"root":["./src/api/client.ts","./src/store/useappstore.ts","./src/app.tsx","./src/main.tsx","./src/components/loginview.tsx","./src/components/widgetrenderer.tsx","./src/components/wizardbuilder.tsx"],"version":"5.9.3"}
