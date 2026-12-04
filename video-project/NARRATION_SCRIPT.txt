@@ -1,0 +1,43 @@
+STATESYNC WEB — 3-MINUTE PRODUCT DEMONSTRATION NARRATION SCRIPT
+=================================================================
+Total Duration: 180 seconds (3:00) | Resolution: 1920x1080 @ 30fps
+
+[Segment 1] Introduction (0:00 - 0:15)
+Caption: StateSync Web · Websites That Resume Themselves
+Voiceover (voiceovers/segment1.mp3):
+"Welcome to StateSync Web: Websites That Resume Themselves. Built for modern multi-step workflows, StateSync captures your live working context so you never lose progress when switching devices or losing connectivity."
+
+[Segment 2] Problem Statement (0:15 - 0:30)
+Caption: Why Traditional Web Apps Lose Context
+Voiceover (voiceovers/segment2.mp3):
+"Traditional web apps only save final submitted records. Unexpected browser closures, interrupted sessions, offline networks, and device switches leave unfinished drafts, workflow steps, and calculations behind."
+
+[Segment 3] Login and Dashboard (0:30 - 0:55)
+Caption: Role-Based Login & Dashboard Overview
+Voiceover (voiceovers/segment3.mp3):
+"StateSync opens with role-based authentication supporting Editor, Viewer, and Admin accounts, keeping credentials protected. Signing in as an Editor unlocks the Dashboard Overview, where users inspect published and draft analytics boards, check widget counts and version tags, or launch a brand-new dashboard in one click."
+
+[Segment 4] Five-Step Dashboard Builder (0:55 - 1:25)
+Caption: 5-Step Resumable Dashboard Builder
+Voiceover (voiceovers/segment4.mp3):
+"Inside the five-step Dashboard Builder, users begin at Step 1 by selecting a data source, then move to Step 2 to add KPI, Chart, and Aggregation Calculator widgets onto the canvas. In Step 3, they configure properties and compute an intermediate scratchpad forecast stored in temporary state. Step 4 reviews the complete layout, and Step 5 publishes a versioned dashboard."
+
+[Segment 5] Offline Editing and Recovery (1:25 - 1:55)
+Caption: Offline Queueing & Cross-Device Session Recovery
+Voiceover (voiceovers/segment5.mp3):
+"When connectivity drops, StateSync switches to offline mode so users can keep editing the dashboard title and analyst scratchpad without interruption. Every change queues safely in IndexedDB with Lamport timestamps. Once reconnected, queued operations replay automatically. Opening the session later on Tablet B triggers the Resume Modal, restoring the exact step, draft edits, and temporary calculations."
+
+[Segment 6] Two-Device Synchronization (1:55 - 2:25)
+Caption: Laptop A & Tablet B Side-by-Side Synchronization
+Voiceover (voiceovers/segment6.mp3):
+"In the Two-Device Demo, Laptop A and Tablet B run side by side against the same server, showing live online status indicators. Non-overlapping edits synchronize immediately over WebSockets. Next, Laptop A goes offline while both devices edit the dashboard title concurrently. When Laptop A reconnects, StateSync detects the conflict and presents a clear Merge UI to choose the winning version."
+
+[Segment 7] Developer Features and Security (2:25 - 2:45)
+Caption: Developer Panel, Snapshots, Versioning & RBAC
+Voiceover (voiceovers/segment7.mp3):
+"The toggleable Developer Panel exposes the live SessionState JSON snapshot and operation queue for inspection. Step 5 tracks published versions with idempotent execution, while server-backed role-based access control immediately switches a downgraded Viewer account into read-only mode with disabled editing controls."
+
+[Segment 8] Conclusion (2:45 - 3:00)
+Caption: Work Continuity · Session Recovery · Cross-Device Sync
+Voiceover (voiceovers/segment8.mp3):
+"StateSync Web makes dashboard creation more reliable by helping users preserve their work, recover interrupted sessions and continue across devices. Thank you."

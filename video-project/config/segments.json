@@ -1,0 +1,217 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "totalDurationSec": 180,
+  "bgMusicVolume": 0.08,
+  "segments": [
+    {
+      "id": "segment1",
+      "index": 1,
+      "compositionId": "Segment1Intro",
+      "outputFile": "segment-01-intro.mp4",
+      "title": "Introduction",
+      "startSec": 0,
+      "endSec": 15,
+      "durationSec": 15,
+      "caption": "StateSync Web · Websites That Resume Themselves",
+      "narration": "Welcome to StateSync Web: Websites That Resume Themselves. Built for modern multi-step workflows, StateSync captures your live working context so you never lose progress when switching devices or losing connectivity.",
+      "voiceoverFile": "voiceovers/segment1.mp3",
+      "subtitleFile": "subtitles/segment1.srt",
+      "footageFile": null,
+      "subtitles": [
+        { "startSec": 0.3, "endSec": 5.0, "text": "Welcome to StateSync Web: Websites That Resume Themselves." },
+        { "startSec": 5.2, "endSec": 10.2, "text": "Built for multi-step workflows, StateSync captures your live working context" },
+        { "startSec": 10.4, "endSec": 14.5, "text": "so you never lose progress across devices or network drops." }
+      ],
+      "zoomEffects": [],
+      "highlights": []
+    },
+    {
+      "id": "segment2",
+      "index": 2,
+      "compositionId": "Segment2Problem",
+      "outputFile": "segment-02-problem.mp4",
+      "title": "Problem Statement",
+      "startSec": 15,
+      "endSec": 30,
+      "durationSec": 15,
+      "caption": "Why Traditional Web Apps Lose Context",
+      "narration": "Traditional web apps only save final submitted records. Unexpected browser closures, interrupted sessions, offline networks, and device switches leave unfinished drafts, workflow steps, and calculations behind.",
+      "voiceoverFile": "voiceovers/segment2.mp3",
+      "subtitleFile": "subtitles/segment2.srt",
+      "footageFile": null,
+      "subtitles": [
+        { "startSec": 0.3, "endSec": 4.8, "text": "Traditional web apps only save final submitted records." },
+        { "startSec": 5.0, "endSec": 10.0, "text": "Unexpected closures, interrupted sessions, and offline drops" },
+        { "startSec": 10.2, "endSec": 14.5, "text": "leave unfinished drafts, wizard steps, and multi-device edits behind." }
+      ],
+      "zoomEffects": [],
+      "highlights": []
+    },
+    {
+      "id": "segment3",
+      "index": 3,
+      "compositionId": "Segment3LoginDashboard",
+      "outputFile": "segment-03-login-dashboard.mp4",
+      "title": "Login and Dashboard",
+      "startSec": 30,
+      "endSec": 55,
+      "durationSec": 25,
+      "caption": "Role-Based Login & Dashboard Overview",
+      "narration": "StateSync opens with role-based authentication supporting Editor, Viewer, and Admin accounts, keeping credentials protected. Signing in as an Editor unlocks the Dashboard Overview, where users inspect published and draft analytics boards, check widget counts and version tags, or launch a brand-new dashboard in one click.",
+      "voiceoverFile": "voiceovers/segment3.mp3",
+      "subtitleFile": "subtitles/segment3.srt",
+      "footageFile": "assets/footage/seg3-login-dashboard.mp4",
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 7.5, "text": "StateSync opens with role-based authentication for Editor, Viewer, and Admin accounts." },
+        { "startSec": 7.8, "endSec": 15.8, "text": "Signing in as an Editor opens the Dashboard Overview of published and draft boards." },
+        { "startSec": 16.0, "endSec": 23.5, "text": "Users can check version tags or launch a brand-new dashboard in one click." }
+      ],
+      "zoomEffects": [
+        { "startSec": 2.0, "endSec": 9.5, "scale": 1.12, "originX": 50, "originY": 62 },
+        { "startSec": 14.0, "endSec": 22.0, "scale": 1.08, "originX": 78, "originY": 25 }
+      ],
+      "highlights": [
+        { "startSec": 3.0, "endSec": 9.0, "x": 690, "y": 530, "width": 540, "height": 185, "label": "Editor, Viewer & Admin Roles" },
+        { "startSec": 15.0, "endSec": 22.0, "x": 1430, "y": 100, "width": 230, "height": 56, "label": "Create New Dashboard" }
+      ]
+    },
+    {
+      "id": "segment4",
+      "index": 4,
+      "compositionId": "Segment4WizardBuilder",
+      "outputFile": "segment-04-wizard-builder.mp4",
+      "title": "Five-Step Dashboard Builder",
+      "startSec": 55,
+      "endSec": 85,
+      "durationSec": 30,
+      "caption": "5-Step Resumable Dashboard Builder",
+      "narration": "Inside the five-step Dashboard Builder, users begin at Step 1 by selecting a data source, then move to Step 2 to add KPI, Chart, and Aggregation Calculator widgets onto the canvas. In Step 3, they configure properties and compute an intermediate scratchpad forecast stored in temporary state. Step 4 reviews the complete layout, and Step 5 publishes a versioned dashboard.",
+      "voiceoverFile": "voiceovers/segment4.mp3",
+      "subtitleFile": "subtitles/segment4.srt",
+      "footageFile": "assets/footage/seg4-wizard-builder.mp4",
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 6.5, "text": "Step 1 selects a data source; Step 2 adds KPI, Chart, and Calculator widgets." },
+        { "startSec": 6.8, "endSec": 18.0, "text": "Step 3 configures metrics and computes live intermediate calculator values." },
+        { "startSec": 18.3, "endSec": 28.5, "text": "Step 4 reviews the layout, and Step 5 publishes a versioned dashboard." }
+      ],
+      "zoomEffects": [
+        { "startSec": 1.0, "endSec": 6.0, "scale": 1.06, "originX": 50, "originY": 16 },
+        { "startSec": 11.0, "endSec": 19.5, "scale": 1.15, "originX": 35, "originY": 62 },
+        { "startSec": 22.5, "endSec": 28.5, "scale": 1.1, "originX": 38, "originY": 44 }
+      ],
+      "highlights": [
+        { "startSec": 1.2, "endSec": 5.5, "x": 270, "y": 140, "width": 1380, "height": 78, "label": "5-Step Workflow Stepper" },
+        { "startSec": 11.5, "endSec": 19.0, "x": 280, "y": 540, "width": 520, "height": 230, "label": "Intermediate Calculator State" },
+        { "startSec": 23.0, "endSec": 28.5, "x": 290, "y": 355, "width": 260, "height": 54, "label": "Versioned Publish" }
+      ]
+    },
+    {
+      "id": "segment5",
+      "index": 5,
+      "compositionId": "Segment5OfflineRecovery",
+      "outputFile": "segment-05-offline-recovery.mp4",
+      "title": "Offline Editing and Recovery",
+      "startSec": 85,
+      "endSec": 115,
+      "durationSec": 30,
+      "caption": "Offline Queueing & Cross-Device Session Recovery",
+      "narration": "When connectivity drops, StateSync switches to offline mode so users can keep editing the dashboard title and analyst scratchpad without interruption. Every change queues safely in IndexedDB with Lamport timestamps. Once reconnected, queued operations replay automatically. Opening the session later on Tablet B triggers the Resume Modal, restoring the exact step, draft edits, and temporary calculations.",
+      "voiceoverFile": "voiceovers/segment5.mp3",
+      "subtitleFile": "subtitles/segment5.srt",
+      "footageFile": "assets/footage/seg5-offline-recovery.mp4",
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 9.5, "text": "In offline mode, edits to the title and scratchpad queue locally in IndexedDB." },
+        { "startSec": 9.8, "endSec": 17.5, "text": "Upon reconnecting, StateSync replays every queued operation automatically." },
+        { "startSec": 17.8, "endSec": 28.5, "text": "Opening Tablet B surfaces the Resume Modal to restore the exact unfinished work." }
+      ],
+      "zoomEffects": [
+        { "startSec": 1.0, "endSec": 9.0, "scale": 1.15, "originX": 46, "originY": 8 },
+        { "startSec": 19.0, "endSec": 28.5, "scale": 1.16, "originX": 50, "originY": 50 }
+      ],
+      "highlights": [
+        { "startSec": 1.2, "endSec": 8.5, "x": 635, "y": 8, "width": 255, "height": 42, "label": "Offline Status & Queue Count" },
+        { "startSec": 19.2, "endSec": 27.5, "x": 670, "y": 300, "width": 580, "height": 340, "label": "Resume Unfinished Session" }
+      ]
+    },
+    {
+      "id": "segment6",
+      "index": 6,
+      "compositionId": "Segment6TwoDeviceSync",
+      "outputFile": "segment-06-two-device-sync.mp4",
+      "title": "Two-Device Synchronization",
+      "startSec": 115,
+      "endSec": 145,
+      "durationSec": 30,
+      "caption": "Laptop A & Tablet B Side-by-Side Synchronization",
+      "narration": "In the Two-Device Demo, Laptop A and Tablet B run side by side against the same server, showing live online status indicators. Non-overlapping edits synchronize immediately over WebSockets. Next, Laptop A goes offline while both devices edit the dashboard title concurrently. When Laptop A reconnects, StateSync detects the conflict and presents a clear Merge UI to choose the winning version.",
+      "voiceoverFile": "voiceovers/segment6.mp3",
+      "subtitleFile": "subtitles/segment6.srt",
+      "footageFile": "assets/footage/seg6-two-device-sync.mp4",
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 9.0, "text": "Laptop A and Tablet B connect side by side with live online status indicators." },
+        { "startSec": 9.3, "endSec": 18.5, "text": "Edits sync over WebSockets; going offline queues Laptop A's concurrent title edit." },
+        { "startSec": 18.8, "endSec": 28.5, "text": "On reconnect, StateSync detects the overlap and opens the Merge UI to resolve it." }
+      ],
+      "zoomEffects": [
+        { "startSec": 10.0, "endSec": 18.0, "scale": 1.07, "originX": 28, "originY": 42 },
+        { "startSec": 20.0, "endSec": 28.5, "scale": 1.12, "originX": 28, "originY": 64 }
+      ],
+      "highlights": [
+        { "startSec": 2.0, "endSec": 8.5, "x": 275, "y": 175, "width": 665, "height": 420, "label": "Laptop A Client" },
+        { "startSec": 2.0, "endSec": 8.5, "x": 975, "y": 175, "width": 665, "height": 420, "label": "Tablet B Client" }
+      ]
+    },
+    {
+      "id": "segment7",
+      "index": 7,
+      "compositionId": "Segment7DevSecurity",
+      "outputFile": "segment-07-dev-security.mp4",
+      "title": "Developer Features and Security",
+      "startSec": 145,
+      "endSec": 165,
+      "durationSec": 20,
+      "caption": "Developer Panel, Snapshots, Versioning & RBAC",
+      "narration": "The toggleable Developer Panel exposes the live SessionState JSON snapshot and operation queue for inspection. Step 5 tracks published versions with idempotent execution, while server-backed role-based access control immediately switches a downgraded Viewer account into read-only mode with disabled editing controls.",
+      "voiceoverFile": "voiceovers/segment7.mp3",
+      "subtitleFile": "subtitles/segment7.srt",
+      "footageFile": "assets/footage/seg7-dev-security.mp4",
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 6.8, "text": "The Developer Panel exposes live SessionState JSON and the operation queue." },
+        { "startSec": 7.0, "endSec": 13.0, "text": "Idempotent publishing tracks versions safely across interrupted retries." },
+        { "startSec": 13.2, "endSec": 19.3, "text": "Server-backed RBAC immediately switches downgraded accounts to read-only mode." }
+      ],
+      "zoomEffects": [
+        { "startSec": 1.0, "endSec": 7.5, "scale": 1.12, "originX": 78, "originY": 55 },
+        { "startSec": 13.0, "endSec": 19.0, "scale": 1.1, "originX": 35, "originY": 16 }
+      ],
+      "highlights": [
+        { "startSec": 1.5, "endSec": 7.0, "x": 1370, "y": 280, "width": 525, "height": 480, "label": "Live SessionState JSON" },
+        { "startSec": 13.5, "endSec": 19.0, "x": 270, "y": 80, "width": 1380, "height": 58, "label": "Read-Only Permission Enforcement" }
+      ]
+    },
+    {
+      "id": "segment8",
+      "index": 8,
+      "compositionId": "Segment8Conclusion",
+      "outputFile": "segment-08-conclusion.mp4",
+      "title": "Conclusion",
+      "startSec": 165,
+      "endSec": 180,
+      "durationSec": 15,
+      "caption": "Work Continuity · Session Recovery · Cross-Device Sync",
+      "narration": "StateSync Web makes dashboard creation more reliable by helping users preserve their work, recover interrupted sessions and continue across devices. Thank you.",
+      "voiceoverFile": "voiceovers/segment8.mp3",
+      "subtitleFile": "subtitles/segment8.srt",
+      "footageFile": null,
+      "subtitles": [
+        { "startSec": 0.4, "endSec": 5.5, "text": "StateSync Web makes dashboard creation more reliable by helping users" },
+        { "startSec": 5.7, "endSec": 10.8, "text": "preserve their work, recover interrupted sessions, and continue across devices." },
+        { "startSec": 11.0, "endSec": 14.5, "text": "Thank you." }
+      ],
+      "zoomEffects": [],
+      "highlights": []
+    }
+  ]
+}

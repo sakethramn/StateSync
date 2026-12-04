@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:06,500
+Step 1 selects a data source; Step 2 adds KPI, Chart, and Calculator widgets.
+
+2
+00:00:06,800 --> 00:00:18,000
+Step 3 configures metrics and computes live intermediate calculator values.
+
+3
+00:00:18,300 --> 00:00:28,500
+Step 4 reviews the layout, and Step 5 publishes a versioned dashboard.

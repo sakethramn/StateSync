@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:09,500
+In offline mode, edits to the title and scratchpad queue locally in IndexedDB.
+
+2
+00:00:09,800 --> 00:00:17,500
+Upon reconnecting, StateSync replays every queued operation automatically.
+
+3
+00:00:17,800 --> 00:00:28,500
+Opening Tablet B surfaces the Resume Modal to restore the exact unfinished work.

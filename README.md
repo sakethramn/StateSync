@@ -30,7 +30,9 @@ Modern web applications lose live working context whenever users switch devices,
 
 ## 2. Live Demo & Screenshots
 
-- **Demo Video (37s, 720p MP4 with brief message pops):** [Watch `docs/statesync-demo.mp4`](docs/statesync-demo.mp4) — walks through Laptop A capture, Calculator temp state, offline queueing, Tablet B cross-device resume, conflict merge UI, idempotent publish, and role downgrade protection.
+- **Full 3-Minute Product Demo Video (1920×1080 MP4, Voiceover + Subtitles + Music):** [Watch `video-project/output/statesync-3min-demo.mp4`](video-project/output/statesync-3min-demo.mp4)
+- **Editable Remotion Video Project:** [`video-project/`](video-project/) (8 modular segments, separate voiceovers, `.srt` subtitles, `NARRATION_SCRIPT.txt`, and `EDITING_INSTRUCTIONS.txt`)
+- **Quick 37s Silent Reference Clip:** [Watch `docs/statesync-demo.mp4`](docs/statesync-demo.mp4)
 
 ### Dashboard Builder (Step 3 with Calculator Intermediate State)
 ![Dashboard Builder](docs/screenshots/01-dashboard-builder.png)
@@ -313,6 +315,13 @@ statesync-web/
 ├── docs/
 │   ├── statesync-demo.mp4
 │   └── screenshots/
+├── video-project/
+│   ├── config/segments.json
+│   ├── scenes/
+│   ├── voiceovers/
+│   ├── subtitles/
+│   ├── assets/
+│   └── output/statesync-3min-demo.mp4
 ├── shared/
 │   └── src/
 │       ├── dataSources.ts

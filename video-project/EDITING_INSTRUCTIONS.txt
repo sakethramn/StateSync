@@ -1,0 +1,50 @@
+STATESYNC WEB — VIDEO PROJECT EDITING & RENDERING INSTRUCTIONS
+=================================================================
+
+Folder Layout (/video-project/):
+- config/segments.json   Single source of truth for segment durations, titles,
+                         captions, narration text, subtitles, zoom effects, and
+                         highlight boxes.
+- config/segments.ts     Typed wrapper importing segments.json.
+- scenes/                Independent React/Remotion scene components (Segment1..8)
+                         plus SharedOverlays.tsx and FullDemoVideo.tsx.
+- voiceovers/            Separate MP3 narration files (segment1.mp3 .. segment8.mp3).
+- subtitles/             Individual SRT subtitle files (segment1.srt .. segment8.srt)
+                         and full-demo.srt.
+- assets/bg-music.wav    180-second low-volume ambient background music track.
+- assets/footage/        Authentic 1920x1080 app recordings for Segments 3-7.
+- scripts/               Automation scripts to record footage, synthesize audio/SRTs,
+                         and render individual or full MP4s.
+- output/                Rendered output/segments/*.mp4 and output/statesync-3min-demo.mp4.
+
+-----------------------------------------------------------------
+HOW TO EDIT & RE-RENDER
+-----------------------------------------------------------------
+
+1. Preview interactively in Remotion Studio:
+   cd video-project
+   npm run studio
+
+2. Edit narration, subtitles, titles, captions, timings, zoom, or highlights:
+   - Open config/segments.json.
+   - Change any segment's "narration", "subtitles", "title", "caption",
+     "durationSec", "zoomEffects", or "highlights".
+   - Re-generate voiceovers, SRT files, and NARRATION_SCRIPT.txt:
+     node scripts/generate-audio-and-subtitles.mjs
+
+3. Replace or re-record live app footage:
+   - Replace any MP4 inside assets/footage/ (keep 1920x1080 @ 30fps), OR
+   - Edit scripts/record-footage.mjs and run:
+     node scripts/record-footage.mjs
+
+4. Rearrange or trim segments:
+   - Open scenes/FullDemoVideo.tsx and reorder the <Series.Sequence> blocks,
+     or adjust "durationSec" in config/segments.json (update "totalDurationSec"
+     to match the sum of all segment durations).
+
+5. Render a single segment independently (example: Segment 4):
+   npx remotion render src/index.ts Segment4WizardBuilder output/segments/segment-04-wizard-builder.mp4
+
+6. Render all 8 independent segments + the final 3-minute MP4:
+   npm run render:all
+   (Or render only the master 3-minute MP4: npm run render:final)

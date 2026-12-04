@@ -12,6 +12,7 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'client/public/sw.js',
+      'video-project/**',
     ],
   },
   js.configs.recommended,

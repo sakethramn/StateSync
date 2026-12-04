@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:09,000
+Laptop A and Tablet B connect side by side with live online status indicators.
+
+2
+00:00:09,300 --> 00:00:18,500
+Edits sync over WebSockets; going offline queues Laptop A's concurrent title edit.
+
+3
+00:00:18,800 --> 00:00:28,500
+On reconnect, StateSync detects the overlap and opens the Merge UI to resolve it.

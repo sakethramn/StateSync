@@ -1,0 +1,11 @@
+1
+00:00:00,300 --> 00:00:05,000
+Welcome to StateSync Web: Websites That Resume Themselves.
+
+2
+00:00:05,200 --> 00:00:10,200
+Built for multi-step workflows, StateSync captures your live working context
+
+3
+00:00:10,400 --> 00:00:14,500
+so you never lose progress across devices or network drops.

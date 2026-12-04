@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:07,500
+StateSync opens with role-based authentication for Editor, Viewer, and Admin accounts.
+
+2
+00:00:07,800 --> 00:00:15,800
+Signing in as an Editor opens the Dashboard Overview of published and draft boards.
+
+3
+00:00:16,000 --> 00:00:23,500
+Users can check version tags or launch a brand-new dashboard in one click.

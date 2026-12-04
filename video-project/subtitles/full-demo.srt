@@ -1,0 +1,95 @@
+1
+00:00:00,300 --> 00:00:05,000
+Welcome to StateSync Web: Websites That Resume Themselves.
+
+2
+00:00:05,200 --> 00:00:10,200
+Built for multi-step workflows, StateSync captures your live working context
+
+3
+00:00:10,400 --> 00:00:14,500
+so you never lose progress across devices or network drops.
+
+4
+00:00:15,300 --> 00:00:19,800
+Traditional web apps only save final submitted records.
+
+5
+00:00:20,000 --> 00:00:25,000
+Unexpected closures, interrupted sessions, and offline drops
+
+6
+00:00:25,200 --> 00:00:29,500
+leave unfinished drafts, wizard steps, and multi-device edits behind.
+
+7
+00:00:30,400 --> 00:00:37,500
+StateSync opens with role-based authentication for Editor, Viewer, and Admin accounts.
+
+8
+00:00:37,800 --> 00:00:45,800
+Signing in as an Editor opens the Dashboard Overview of published and draft boards.
+
+9
+00:00:46,000 --> 00:00:53,500
+Users can check version tags or launch a brand-new dashboard in one click.
+
+10
+00:00:55,400 --> 00:01:01,500
+Step 1 selects a data source; Step 2 adds KPI, Chart, and Calculator widgets.
+
+11
+00:01:01,800 --> 00:01:13,000
+Step 3 configures metrics and computes live intermediate calculator values.
+
+12
+00:01:13,300 --> 00:01:23,500
+Step 4 reviews the layout, and Step 5 publishes a versioned dashboard.
+
+13
+00:01:25,400 --> 00:01:34,500
+In offline mode, edits to the title and scratchpad queue locally in IndexedDB.
+
+14
+00:01:34,800 --> 00:01:42,500
+Upon reconnecting, StateSync replays every queued operation automatically.
+
+15
+00:01:42,800 --> 00:01:53,500
+Opening Tablet B surfaces the Resume Modal to restore the exact unfinished work.
+
+16
+00:01:55,400 --> 00:02:04,000
+Laptop A and Tablet B connect side by side with live online status indicators.
+
+17
+00:02:04,300 --> 00:02:13,500
+Edits sync over WebSockets; going offline queues Laptop A's concurrent title edit.
+
+18
+00:02:13,800 --> 00:02:23,500
+On reconnect, StateSync detects the overlap and opens the Merge UI to resolve it.
+
+19
+00:02:25,400 --> 00:02:31,800
+The Developer Panel exposes live SessionState JSON and the operation queue.
+
+20
+00:02:32,000 --> 00:02:38,000
+Idempotent publishing tracks versions safely across interrupted retries.
+
+21
+00:02:38,200 --> 00:02:44,300
+Server-backed RBAC immediately switches downgraded accounts to read-only mode.
+
+22
+00:02:45,400 --> 00:02:50,500
+StateSync Web makes dashboard creation more reliable by helping users
+
+23
+00:02:50,700 --> 00:02:55,800
+preserve their work, recover interrupted sessions, and continue across devices.
+
+24
+00:02:56,000 --> 00:02:59,500
+Thank you.

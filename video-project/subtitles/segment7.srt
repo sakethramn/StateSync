@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:06,800
+The Developer Panel exposes live SessionState JSON and the operation queue.
+
+2
+00:00:07,000 --> 00:00:13,000
+Idempotent publishing tracks versions safely across interrupted retries.
+
+3
+00:00:13,200 --> 00:00:19,300
+Server-backed RBAC immediately switches downgraded accounts to read-only mode.
