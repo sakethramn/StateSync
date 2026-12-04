@@ -32,7 +32,7 @@ Modern web applications lose live working context whenever users switch devices,
 
 - **Full 3-Minute Product Demo Video (1920×1080 MP4, Voiceover + Subtitles + Music):** [Watch `video-project/output/statesync-3min-demo.mp4`](video-project/output/statesync-3min-demo.mp4)
 - **Editable Remotion Video Project:** [`video-project/`](video-project/) (8 modular segments, separate voiceovers, `.srt` subtitles, `NARRATION_SCRIPT.txt`, and `EDITING_INSTRUCTIONS.txt`)
-- **SNH'26 Submission Presentation (PPTX):** [Download `docs/StateSync-Web-SNH26.pptx`](docs/StateSync-Web-SNH26.pptx)
+- **SNH'26 Submission Presentation (13-Slide PPTX & PDF):** [Download `presentation/StateSync_Web_SNH26_Presentation.pptx`](presentation/StateSync_Web_SNH26_Presentation.pptx) · [PDF Preview](presentation/StateSync_Web_SNH26_Presentation.pdf) · [Generator & Docs](presentation/README.md)
 - **Quick 37s Silent Reference Clip:** [Watch `docs/statesync-demo.mp4`](docs/statesync-demo.mp4)
 
 ### Dashboard Builder (Step 3 with Calculator Intermediate State)
@@ -317,6 +317,12 @@ statesync-web/
 │   ├── StateSync-Web-SNH26.pptx
 │   ├── statesync-demo.mp4
 │   └── screenshots/
+├── presentation/
+│   ├── StateSync_Web_SNH26_Presentation.pptx
+│   ├── StateSync_Web_SNH26_Presentation.pdf
+│   ├── generate_presentation.py
+│   ├── README.md
+│   └── assets/screenshots/
 ├── video-project/
 │   ├── config/segments.json
 │   ├── scenes/
