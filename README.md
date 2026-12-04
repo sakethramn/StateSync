@@ -30,7 +30,7 @@ Modern web applications lose live working context whenever users switch devices,
 
 ## 2. Live Demo & Screenshots
 
-- **Live Demo / Walkthrough Video:** _[Add deployed URL or demo video link here]_
+- **Narrated Demo Video (2m 10s, 720p MP4):** [Watch `docs/statesync-demo.mp4`](docs/statesync-demo.mp4) — walks through Laptop A capture, temporary Calculator state, offline queueing, Tablet B cross-device resume, conflict merge UI, idempotent publish, and role downgrade protection.
 
 ### Dashboard Builder (Step 3 with Calculator Intermediate State)
 ![Dashboard Builder](docs/screenshots/01-dashboard-builder.png)
@@ -311,6 +311,7 @@ statesync-web/
 ├── vitest.config.ts
 ├── README.md
 ├── docs/
+│   ├── statesync-demo.mp4
 │   └── screenshots/
 ├── shared/
 │   └── src/
