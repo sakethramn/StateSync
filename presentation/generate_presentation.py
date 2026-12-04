@@ -337,7 +337,7 @@ def build_slide_01(prs):
     meta = [
         ("Participant", "N. Saketh Ram"),
         ("Track", "Web Development Track"),
-        ("Project ID", "SNH-WD-01  [Editable Portal ID]"),
+        ("Project ID", "SNH-WD-01"),
         ("Event", "SpectoV National Hackathon"),
     ]
     for idx, (k, v) in enumerate(meta):
